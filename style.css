@@ -1,0 +1,19 @@
+/*
+Theme Name: DigiStore
+Theme URI: https://digistore.arena.ai
+Author: Arena.ai
+Author URI: https://arena.ai
+Description: DigiStore is a modern, ultra-fast, lightweight, and performance-first WordPress theme for digital marketplaces, software creators, themes & plugins sellers, and digital service agencies. Fully dynamic, Customizer-ready, and WooCommerce-compatible.
+Version: 1.8.4
+Requires at least: 6.0
+Tested up to: 7.1
+Requires PHP: 7.4
+License: GNU General Public License v2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: digistore
+Tags: e-commerce, digital-products, custom-colors, custom-menu, custom-logo, featured-images, flexible-header, full-width-template, theme-options, threaded-comments, translation-ready
+
+All files, styles, and assets are licensed under the GNU General Public License v2 or later.
+*/
+
+/* Core theme styles are cleanly enqueued via inc/assets.php for optimal performance and granular HTTP/2 caching. */
