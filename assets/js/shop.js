@@ -81,7 +81,11 @@
     const hd = e.target.closest('[data-acc]');
     if (hd) {
       e.preventDefault();
-      hd.closest('.fgroup')?.classList.toggle('open');
+      const grp = hd.closest('.fgroup');
+      if (grp) {
+        const isOpen = grp.classList.toggle('open');
+        hd.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      }
     }
   });
 
@@ -94,6 +98,7 @@
     S.cats = (v === 'all') ? [] : [v];
     S.paged = 1;
     syncPills();
+    try { pill.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); } catch (err) {}
     fetchResults();
   });
 

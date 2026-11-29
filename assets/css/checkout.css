@@ -94,20 +94,21 @@ form.checkout_coupon .form-row-last{flex:none}
 .sitem__info .meta b{color:var(--text)}
 .sitem__row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
 .sitem__qty{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:var(--r-full);padding:2px}
-.sitem__qty button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;color:var(--text-3)}
+.sitem__qty button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;color:var(--text-3);transition:background-color var(--t),color var(--t),transform var(--t)}
 .sitem__qty button:hover{background:var(--surface-2);color:var(--brand-600)}
-.sitem__qty b{font-size:.8rem;min-width:18px;text-align:center}
-.sitem__price{font-family:'Plus Jakarta Sans';font-weight:700;color:var(--text)}
+.sitem__qty button:active{transform:scale(.9)}
+.sitem__qty b{font-size:.8rem;min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.sitem__price{font-family:'Plus Jakarta Sans';font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
 .sitem__rm{font-size:.72rem;color:var(--text-3);margin-top:2px}
 .sitem__rm:hover{color:var(--red-500,#EF4444)}
 .empty-sum{text-align:center;padding:40px 24px;color:var(--text-3);font-size:.88rem}
 .sline{display:flex;justify-content:space-between;padding:0 24px;font-size:.88rem;margin-bottom:10px}
 .sline:first-of-type{margin-top:16px}
-.sline strong{color:var(--text)}
+.sline strong{color:var(--text);font-variant-numeric:tabular-nums}
 .sline .disc{color:var(--mint-600)}
 .stotal{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-top:1px solid var(--line);margin-top:10px}
 .stotal span{font-size:.92rem;font-weight:700;color:var(--text)}
-.stotal strong{font-family:'Plus Jakarta Sans';font-size:1.45rem;color:var(--text)}
+.stotal strong{font-family:'Plus Jakarta Sans';font-size:1.45rem;color:var(--text);font-variant-numeric:tabular-nums}
 .trust-list{padding:16px 24px;border-top:1px solid var(--line-2);display:grid;gap:9px;list-style:none;margin:0}
 .trust-list li{display:flex;gap:9px;font-size:.79rem;color:var(--text-2)}
 .trust-list i{color:var(--mint-500);font-size:.7rem;margin-top:5px;flex:none}

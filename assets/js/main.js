@@ -32,9 +32,14 @@
       else if (/circle-info|\binfo\b/i.test(icoStr)) kind = 'info';
       else kind = 'ok';
     }
+    // Keep at most 3 toasts on screen so rapid actions stay calm and readable.
+    while (toastWrap.children.length >= 3) {
+      toastWrap.firstElementChild.remove();
+    }
     const el = document.createElement('div');
     el.className = 'toast toast--' + kind;
     el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    el.setAttribute('title', 'Click to dismiss');
     const icoClass = icoStr.startsWith('fa-') ? `fa-solid ${icoStr}` : icoStr;
     const ico = document.createElement('i');
     ico.className = icoClass;
@@ -45,14 +50,27 @@
     el.appendChild(text);
     toastWrap.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
-    setTimeout(() => {
+
+    let timer = null;
+    const duration = kind === 'err' ? 4200 : 2800;
+    const dismiss = () => {
+      clearTimeout(timer);
+      if (!el.isConnected) return;
       el.classList.remove('on');
-      setTimeout(() => el.remove(), 300);
-    }, kind === 'err' ? 4000 : 2800);
+      setTimeout(() => el.remove(), 260);
+    };
+    const arm = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(dismiss, ms);
+    };
+    el.addEventListener('click', dismiss);
+    el.addEventListener('mouseenter', () => clearTimeout(timer));
+    el.addEventListener('mouseleave', () => arm(1600));
+    arm(duration);
   };
 
   /* ============================================================
-     ANNOUNCEMENT BAR DISMISSAL
+     ANNOUNCEMENT BAR DISMISSAL (smooth collapse)
      ============================================================ */
   const announce = $('#announce');
   const announceX = $('#announceX');
@@ -61,28 +79,48 @@
       announce.style.display = 'none';
     } else {
       announceX.addEventListener('click', () => {
-        announce.style.display = 'none';
+        announce.classList.add('is-hiding');
         localStorage.setItem('digistore_announce_closed', 'true');
+        setTimeout(() => { announce.style.display = 'none'; }, 320);
       });
     }
   }
 
   /* ============================================================
-     HEADER SCROLL STATE
+     HEADER & BACK-TO-TOP SCROLL STATE (single rAF-throttled loop)
      ============================================================ */
   const hdr = $('#hdr');
-  if (hdr) {
-    const onScroll = () => {
-      const y = window.scrollY > 20;
-      hdr.classList.toggle('scrolled', y);
-      hdr.classList.toggle('stuck', y);
+  const toTop = $('#toTop');
+  const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (hdr || toTop) {
+    let scrollTick = false;
+    let isStuck = false;
+    const syncScroll = () => {
+      scrollTick = false;
+      const y = window.scrollY;
+      if (hdr) {
+        const nextStuck = isStuck ? y > 12 : y > 24;
+        if (nextStuck !== isStuck) {
+          isStuck = nextStuck;
+          hdr.classList.toggle('scrolled', isStuck);
+          hdr.classList.toggle('stuck', isStuck);
+        }
+      }
+      if (toTop) {
+        toTop.classList.toggle('on', y > 400);
+      }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    window.addEventListener('scroll', () => {
+      if (!scrollTick) {
+        scrollTick = true;
+        requestAnimationFrame(syncScroll);
+      }
+    }, { passive: true });
+    syncScroll();
   }
 
   /* ============================================================
-     PANEL / DRAWER / MODAL CONTROLLER (exclusive + focus trap)
+     PANEL / DRAWER / MODAL CONTROLLER (exclusive + focus trap + no CLS)
      ============================================================ */
   const scrim = $('#scrim');
   const burger = $('#burger');
@@ -100,6 +138,21 @@
     const fdrawer = document.querySelector('[data-fdrawer]');
     if (fdrawer) list.push(fdrawer);
     return list.filter(Boolean);
+  }
+
+  function lockBodyScroll() {
+    if (document.body.classList.contains('no-scroll')) return;
+    const hasStableGutter = window.CSS && CSS.supports && CSS.supports('scrollbar-gutter', 'stable');
+    if (!hasStableGutter) {
+      const sbw = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+      document.documentElement.style.setProperty('--ds-sbw', sbw + 'px');
+    }
+    document.body.classList.add('no-scroll');
+  }
+
+  function unlockBodyScroll() {
+    document.body.classList.remove('no-scroll');
+    document.documentElement.style.removeProperty('--ds-sbw');
   }
 
   function openPanel(el) {
@@ -122,7 +175,7 @@
     el.classList.add('on');
     el.setAttribute('aria-hidden', 'false');
     if (scrim) scrim.classList.add('on');
-    document.body.classList.add('no-scroll');
+    lockBodyScroll();
     requestAnimationFrame(() => {
       const target = el.querySelector(FOCUSABLE) || el;
       if (target === el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
@@ -141,7 +194,7 @@
       burger.classList.remove('on');
       burger.setAttribute('aria-expanded', 'false');
     }
-    document.body.classList.remove('no-scroll');
+    unlockBodyScroll();
     if (lastTrigger && document.contains(lastTrigger) && typeof lastTrigger.focus === 'function') {
       const t = lastTrigger;
       lastTrigger = null;
@@ -150,6 +203,31 @@
       lastTrigger = null;
     }
   }
+
+  // Natural mobile swipe-to-close gesture on slide-over drawers.
+  (function initDrawerSwipe() {
+    let startX = 0, startY = 0, tracking = null;
+    document.addEventListener('touchstart', (e) => {
+      if (!activePanel || !e.touches || e.touches.length !== 1) return;
+      if (activePanel === cart || activePanel === mnav || activePanel.matches('[data-fdrawer]')) {
+        tracking = activePanel;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = Math.abs(e.changedTouches[0].clientY - startY);
+      const isRightDrawer = tracking === cart;
+      const panel = tracking;
+      tracking = null;
+      if (dy > 60) return;
+      if ((isRightDrawer && dx > 72) || (!isRightDrawer && dx < -72)) {
+        if (panel === activePanel) closeAll();
+      }
+    }, { passive: true });
+  })();
 
   window.digistoreOpenPanel = openPanel;
   window.digistoreCloseAll = closeAll;
@@ -346,10 +424,14 @@
       if (winc || wdec || wdel) {
         e.preventDefault();
         const el = winc || wdec || wdel;
+        const row = el.closest('.citem');
+        if (row) row.classList.add('is-busy');
         const key = el.dataset.wcInc || el.dataset.wcDec || el.dataset.wcDel || '';
         const op = winc ? 'inc' : (wdec ? 'dec' : 'del');
-        window.digistoreRefreshWcCart(op, key);
-        if (op === 'del') window.digistoreToast('Item removed from cart', 'fa-trash');
+        window.digistoreRefreshWcCart(op, key).finally(() => {
+          if (row && row.isConnected) row.classList.remove('is-busy');
+        });
+        if (op === 'del') window.digistoreToast('Item removed from cart', 'fa-trash', 'info');
         return;
       }
       const inc = e.target.closest('[data-inc]');
@@ -542,7 +624,18 @@
     // Real product IDs load authoritative server-rendered WooCommerce markup
     // (accurate stock, variations, external URLs, short description & pricing).
     if (/^\d+$/.test(id) && window.digistoreData?.ajaxUrl && window.digistoreData?.nonce) {
-      qvContent.innerHTML = '<div style="grid-column:1/-1;padding:64px 24px;text-align:center"><i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.6rem;color:var(--brand-600)"></i></div>';
+      qvContent.innerHTML =
+        '<div class="qv-skel" aria-busy="true" aria-label="Loading product preview">' +
+          '<div class="qv-skel__m"></div>' +
+          '<div class="qv-skel__b">' +
+            '<div class="qv-skel__l" style="width:36%"></div>' +
+            '<div class="qv-skel__l" style="width:82%;height:24px"></div>' +
+            '<div class="qv-skel__l" style="width:94%"></div>' +
+            '<div class="qv-skel__l" style="width:74%"></div>' +
+            '<div class="qv-skel__l" style="width:45%;height:28px;margin-top:12px"></div>' +
+            '<div class="qv-skel__l" style="width:100%;height:46px;border-radius:999px;margin-top:8px"></div>' +
+          '</div>' +
+        '</div>';
       openPanel(qv);
       const fd = new FormData();
       fd.append('action', 'digistore_quick_view');
@@ -650,14 +743,10 @@
   /* ============================================================
      BACK TO TOP BUTTON
      ============================================================ */
-  const toTop = $('#toTop');
   if (toTop) {
-    window.addEventListener('scroll', () => {
-      toTop.classList.toggle('on', window.scrollY > 400);
-    }, { passive: true });
     toTop.addEventListener('click', (e) => {
       e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     });
   }
 
@@ -684,7 +773,7 @@
         closeAll();
         const offset = 88;
         const top = target.getBoundingClientRect().top + window.scrollY - offset;
-        window.scrollTo({ top, behavior: 'smooth' });
+        window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         history.replaceState(null, '', hash);
       }
     });

@@ -84,6 +84,10 @@
     const q = $('.acc__q', acc);
     const a = $('.acc__a', acc);
     if (!q || !a) return;
+    if (acc.classList.contains('on')) {
+      a.style.maxHeight = a.scrollHeight + 'px';
+      q.setAttribute('aria-expanded', 'true');
+    }
 
     q.addEventListener('click', () => {
       const isOpen = acc.classList.contains('on');
@@ -109,6 +113,15 @@
       }
     });
   });
+  if (accs.length) {
+    window.addEventListener('resize', () => {
+      accs.forEach(acc => {
+        if (!acc.classList.contains('on')) return;
+        const a = $('.acc__a', acc);
+        if (a) a.style.maxHeight = a.scrollHeight + 'px';
+      });
+    }, { passive: true });
+  }
 
   /* ============================================================
      TESTIMONIALS CAROUSEL
@@ -117,9 +130,17 @@
   const tNext = $('#tNext');
   const tPrev = $('#tPrev');
   if (trail && tNext && tPrev) {
-    const getStep = () => (trail.querySelector('.tcard')?.offsetWidth || 380) + 24;
+    const getStep = () => (trail.querySelector('.tcard')?.offsetWidth || 380) + 20;
+    const syncTrailBtns = () => {
+      const maxScroll = Math.max(0, trail.scrollWidth - trail.clientWidth - 4);
+      tPrev.disabled = trail.scrollLeft <= 4;
+      tNext.disabled = trail.scrollLeft >= maxScroll;
+    };
     tNext.addEventListener('click', () => trail.scrollBy({ left: getStep(), behavior: 'smooth' }));
     tPrev.addEventListener('click', () => trail.scrollBy({ left: -getStep(), behavior: 'smooth' }));
+    trail.addEventListener('scroll', syncTrailBtns, { passive: true });
+    window.addEventListener('resize', syncTrailBtns, { passive: true });
+    syncTrailBtns();
   }
 
   /* ============================================================
