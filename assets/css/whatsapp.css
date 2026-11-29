@@ -1,0 +1,74 @@
+/* ============================================================
+   DIGISTORE WHATSAPP WIDGET — floating support button + card.
+   Geometry/colors come from Customizer CSS vars on .wa-widget.
+   Fixed-position only: no layout shift, no horizontal overflow.
+   ============================================================ */
+.wa-widget{position:fixed;bottom:calc(var(--wa-off,22px) + env(safe-area-inset-bottom,0px));z-index:66;display:flex;flex-direction:column;gap:12px;max-width:calc(100vw - 32px);align-items:flex-end}
+.wa-pos-left{align-items:flex-start}
+@media(max-width:768px){
+  .wa-widget{bottom:calc(var(--wa-offm,var(--wa-off,22px)) + env(safe-area-inset-bottom,0px))}
+}
+
+/* Lift above the mobile sticky buy bar (same pattern as .totop). */
+@media(max-width:1024px){
+  body:has(.mbar.on) .wa-widget{bottom:calc(var(--wa-offm,var(--wa-off,22px)) + 88px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Keep the back-to-top button clear of the widget: park it on the opposite
+   side instead of stacking vertically (teaser + FAB would still collide). */
+body:has(.wa-pos-right) .totop{right:auto;left:20px}
+@media(max-width:1024px){
+  body:has(.mbar.on):has(.wa-pos-right) .totop{bottom:calc(168px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Floating button */
+.wa-btn{width:var(--wa-size,60px);height:var(--wa-size,60px);flex:none;border-radius:50%;background:var(--wa-bg,#25D366);color:var(--wa-icon,#fff);font-size:var(--wa-icon-size,30px);display:grid;place-items:center;box-shadow:var(--wa-shadow,0 10px 30px rgba(15,18,34,.22));position:relative;transition:transform .25s var(--e, ease);text-decoration:none;cursor:pointer;border:0;padding:0}
+.wa-btn:hover{transform:translateY(-3px) scale(1.04)}
+.wa-btn:active{transform:scale(.96)}
+.wa-btn:focus-visible{outline:3px solid var(--wa-icon,#fff);outline-offset:3px}
+.wa-btn::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--wa-bg,#25D366);animation:wa-pulse 2.2s ease-out infinite;pointer-events:none}
+@keyframes wa-pulse{
+  0%{transform:scale(1);opacity:.7}
+  70%{transform:scale(1.55);opacity:0}
+  100%{transform:scale(1.55);opacity:0}
+}
+.wa-badge{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#FF3B30;color:#fff;font-size:.7rem;font-weight:800;display:grid;place-items:center;border:2px solid #fff;font-family:'Inter',sans-serif}
+.wa-widget.wa-read .wa-badge{display:none}
+
+/* Teaser bubble */
+.wa-teaser{max-width:230px;background:#fff;color:var(--wa-ink,#0F1222);border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:10px 14px;font-size:.82rem;font-weight:500;line-height:1.45;box-shadow:var(--wa-shadow,0 10px 30px rgba(15,18,34,.22));cursor:pointer;text-align:left;animation:wa-in .3s var(--e, ease)}
+.wa-pos-left .wa-teaser{border-radius:16px 16px 16px 4px}
+.wa-teaser:hover{border-color:var(--wa-bg,#25D366)}
+.wa-widget.wa-read .wa-teaser{display:none}
+
+/* Contact card */
+.wa-card{width:min(var(--wa-card-w,320px),calc(100vw - 32px));background:#fff;border-radius:var(--wa-radius,18px);box-shadow:var(--wa-shadow,0 10px 30px rgba(15,18,34,.22));overflow:hidden;transform-origin:bottom right;animation:wa-pop .28s var(--e, ease)}
+.wa-pos-left .wa-card{transform-origin:bottom left}
+.wa-card[hidden]{display:none}
+@keyframes wa-pop{
+  from{opacity:0;transform:translateY(12px) scale(.96)}
+  to{opacity:1;transform:none}
+}
+@keyframes wa-in{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:none}
+}
+.wa-card__hd{display:flex;align-items:center;gap:12px;background:var(--wa-bg,#25D366);color:#fff;padding:16px}
+.wa-avatar{width:46px;height:46px;flex:none;border-radius:50%;background:#fff;color:var(--wa-bg,#25D366);display:grid;place-items:center;font-size:1.5rem;position:relative}
+.wa-dot{position:absolute;right:0;bottom:2px;width:12px;height:12px;border-radius:50%;background:#4ADE9B;border:2px solid #fff}
+.wa-id{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.wa-id strong{font-size:.95rem;font-weight:700;line-height:1.3}
+.wa-id small{font-size:.75rem;opacity:.92;line-height:1.35}
+.wa-x{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);color:#fff;transition:background .2s}
+.wa-x:hover{background:rgba(255,255,255,.32)}
+.wa-card__bd{padding:16px;display:grid;gap:12px}
+.wa-hello{margin:0;background:#E9F8EF;color:var(--wa-ink,#0F1222);border-radius:4px 14px 14px 14px;padding:11px 13px;font-size:.86rem;line-height:1.5}
+.wa-context{margin:0;font-size:.78rem;color:var(--text-3);background:var(--surface-2);border-radius:10px;padding:8px 12px;line-height:1.5}
+.wa-cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;border-radius:12px;background:var(--wa-bg,#25D366);color:#fff;font-weight:700;font-size:.92rem;text-decoration:none;transition:filter .2s,transform .2s}
+.wa-cta:hover{filter:brightness(1.06);transform:translateY(-1px);color:#fff}
+.wa-cta i{font-size:1.25rem}
+
+@media(prefers-reduced-motion:reduce){
+  .wa-btn::after{animation:none}
+  .wa-btn,.wa-card,.wa-teaser,.wa-cta{animation:none;transition:none}
+}

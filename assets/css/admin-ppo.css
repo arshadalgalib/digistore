@@ -1,0 +1,26 @@
+/* DigiStore — Product Page Options admin styles */
+.dsp-ppo h3{margin:26px 0 12px;padding-bottom:8px;border-bottom:1px solid #e2e4ea;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.dsp-ppo h3:first-child{margin-top:4px}
+.dsp-panel .dsp-panel-desc{margin:2px 0 14px;color:#646970}
+.dsp-panel h3:first-of-type{margin-top:6px}
+.dsp-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 16px;padding-bottom:12px;border-bottom:1px solid #e2e4ea;position:sticky;top:32px;background:#fff;z-index:5;padding-top:6px}
+.dsp-tab{border:1px solid #dcdcde;background:#f6f7f7;border-radius:8px;padding:7px 14px;font-weight:600;font-size:13px;cursor:pointer;color:#3c434a}
+.dsp-tab:hover{border-color:#2271b1;color:#2271b1}
+.dsp-tab.is-active{background:#2271b1;border-color:#2271b1;color:#fff}
+.dsp-panel{display:none}
+.dsp-panel.is-active{display:block}
+.dsp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.dsp-grid label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12px}
+.dsp-grid input[type=text],.dsp-grid input[type=url],.dsp-grid input[type=number],.dsp-grid select,.dsp-grid textarea{font-weight:400}
+.dsp-full{grid-column:1/-1}
+.dsp-sec{border:1px solid #e2e4ea;border-radius:8px;padding:8px 10px;background:#fafbfd}
+.dsp-sec span{margin-bottom:4px}
+.dsp-rep{display:grid;gap:10px;margin-bottom:10px}
+.dsp-rep:empty{margin:0}
+.dsp-rep-row{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:start;border:1px solid #e2e4ea;border-radius:10px;padding:10px;background:#fff}
+.dsp-drag{cursor:grab;font-size:16px;color:#9aa0b4;padding-top:8px}
+.dsp-rep-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.dsp-rep-fields label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:12px}
+.dsp-rep-fields input,.dsp-rep-fields textarea{font-weight:400;width:100%}
+.dsp-media{display:flex;align-items:center;gap:8px}
+.dsp-avatar-prev img{border-radius:8px;display:block}

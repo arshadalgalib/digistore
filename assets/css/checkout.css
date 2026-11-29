@@ -1,0 +1,160 @@
+/* ============================================================
+   DIGISTORE CHECKOUT — reference design, native WooCommerce
+   ============================================================ */
+.checkout{padding:clamp(24px,3.5vw,40px) 0 clamp(40px,5vw,72px);background:var(--surface-2)}
+/* minmax(0,…) + min-width:0 on both items: the Review step's order table has an
+   explicit min-width:560px (thead/tbody) which must scroll INSIDE its column,
+   never stretch the page (was 649px track → 663px document at 320–601px). */
+.checkout__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:clamp(22px,3vw,40px);align-items:start}
+#formArea,.summary{min-width:0}
+
+/* Steps indicator */
+.ds-steps-ind{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:30px;flex-wrap:wrap}
+.hdr__step{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.88rem;color:var(--text-3)}
+.hdr__step.active{color:var(--brand-600)}
+.hdr__step.done{color:var(--mint-600)}
+.hdr__step .num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:800;background:var(--surface-3);color:var(--text-3)}
+.hdr__step.active .num{background:var(--g-brand);color:#fff;box-shadow:var(--sh-brand)}
+.hdr__step.done .num{background:var(--g-mint);color:#fff}
+.hdr__chev{font-size:.6rem;color:#D0D4E2}
+
+/* Step panels (progressive enhancement: visible without JS) */
+.ds-checkout .step-panel{animation:fadeUp .4s var(--e) both}
+.ds-js .ds-checkout .step-panel{display:none}
+.ds-js .ds-checkout .step-panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* Blocks */
+.block{margin-bottom:clamp(18px,2.5vw,28px)}
+.block:last-child{margin-bottom:0}
+.block__hd{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.block__hd i.bi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:.95rem;flex:none}
+.block__hd h2{font-size:clamp(1.1rem,2vw,1.3rem)}
+.block__hd p{font-size:.84rem;color:var(--text-3);margin-top:3px}
+.block__body{padding:24px;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff}
+.woocommerce form .form-row{margin-bottom:16px}
+.woocommerce form .form-row label{font-size:.82rem;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px}
+.woocommerce form .form-row label .required{color:var(--red-500,#EF4444)}
+.woocommerce-invalid label{color:var(--red-600,#DC2626)!important}
+.woocommerce-invalid input.input-text,.woocommerce-invalid select{border-color:var(--red-500,#EF4444)!important;background:#FFF1F0}
+#ship-to-different-address{font-size:.88rem;font-weight:600}
+#ship-to-different-address input{accent-color:var(--brand-600);width:17px;height:17px}
+
+/* Payment method cards (native gateways) */
+#payment ul.payment_methods{list-style:none;margin:0;padding:0;display:grid;gap:10px;border:0}
+#payment ul.payment_methods li.wc_payment_method{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1.5px solid var(--line);border-radius:var(--r);background:#fff;cursor:pointer;transition:var(--t);flex-wrap:wrap}
+#payment ul.payment_methods li.wc_payment_method:hover{border-color:var(--brand-200);background:var(--brand-50)}
+#payment ul.payment_methods li.wc_payment_method.active,#payment ul.payment_methods li.wc_payment_method:has(input:checked){border-color:var(--brand-500);background:var(--brand-50);box-shadow:0 0 0 3px rgba(108,99,241,.08)}
+#payment ul.payment_methods input[type="radio"]{accent-color:var(--brand-600);width:18px;height:18px;flex:none}
+#payment ul.payment_methods label{display:flex;align-items:center;gap:10px;flex:1;font-size:.9rem;font-weight:700;color:var(--text);cursor:pointer}
+#payment ul.payment_methods label img{height:22px;margin-left:auto}
+#payment div.payment_box{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:18px 20px;margin:10px 0 0;width:100%;font-size:.86rem}
+#payment div.payment_box::before{border-bottom-color:var(--surface-2)}
+#payment .woocommerce-SavedPaymentMethods{width:100%;list-style:none;display:grid;gap:8px}
+#payment .form-row.place-order{margin:18px 0 0}
+#place_order{width:100%;justify-content:center;min-height:56px;font-size:1.05rem}
+.woocommerce-terms-and-conditions-wrapper{font-size:.86rem;margin-bottom:14px}
+.woocommerce-terms-and-conditions-wrapper a{color:var(--brand-600);font-weight:600}
+
+/* Native coupon (moved into payment step by JS) */
+.woocommerce-form-coupon-toggle .woocommerce-info{margin-bottom:0}
+form.checkout_coupon{border:1px solid var(--line)!important;border-radius:var(--r-sm)!important;padding:16px!important;margin:12px 0 0!important;display:flex;gap:10px;flex-wrap:wrap}
+form.checkout_coupon .form-row{margin:0;flex:1;min-width:0}
+form.checkout_coupon .form-row-first{flex:1 1 200px}
+form.checkout_coupon .form-row-last{flex:none}
+
+/* Review cards */
+#dsReviewCards .rev-card{padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
+#dsReviewCards .rev-card p.lbl{font-size:.72rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:6px}
+#dsReviewCards .rev-card p.val{font-size:.88rem;font-weight:600;color:var(--text)}
+#dsReviewCards .rev-card p.sub{font-size:.82rem;color:var(--text-3)}
+#dsReviewCards .btn{margin-top:10px}
+
+/* Native order table inside review step */
+#dsOrderTableBlock table.shop_table{border:1px solid var(--line);border-radius:var(--r-sm);font-size:.88rem}
+#dsOrderTableBlock .woocommerce-shipping-totals select{max-width:100%}
+
+/* Step nav */
+.step-nav{display:flex;gap:12px;margin-top:26px}
+.step-nav .btn{flex:1}
+.step-nav .btn:first-child{max-width:180px}
+
+/* Order summary sidebar */
+.summary{position:sticky;top:calc(var(--hdr) + 22px);border:1px solid var(--line);border-radius:var(--r-xl);background:#fff;box-shadow:var(--sh-3);overflow:hidden}
+.summary__hd{padding:22px 24px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;justify-content:space-between}
+.summary__hd h3{font-size:1.05rem}
+.summary__hd a{font-size:.82rem;font-weight:600;color:var(--brand-600)}
+.sitem{display:grid;grid-template-columns:60px 1fr;gap:13px;padding:16px 24px;border-bottom:1px solid var(--line-2)}
+.sitem img{width:60px;height:46px;border-radius:10px;object-fit:cover;background:var(--surface-3)}
+.sitem__info h5{font-size:.84rem;font-weight:700;line-height:1.35}
+.sitem__info .meta{font-size:.72rem;color:var(--text-3)}
+.sitem__info .meta b{color:var(--text)}
+.sitem__row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.sitem__qty{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--r-full);padding:1px}
+.sitem__qty button{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.65rem;color:var(--text-3)}
+.sitem__qty button:hover{background:var(--surface-2);color:var(--brand-600)}
+.sitem__qty b{font-size:.8rem;min-width:18px;text-align:center}
+.sitem__price{font-family:'Plus Jakarta Sans';font-weight:700;color:var(--text)}
+.sitem__rm{font-size:.72rem;color:var(--text-3);margin-top:2px}
+.sitem__rm:hover{color:var(--red-500,#EF4444)}
+.empty-sum{text-align:center;padding:40px 24px;color:var(--text-3);font-size:.88rem}
+.sline{display:flex;justify-content:space-between;padding:0 24px;font-size:.88rem;margin-bottom:10px}
+.sline:first-of-type{margin-top:16px}
+.sline strong{color:var(--text)}
+.sline .disc{color:var(--mint-600)}
+.stotal{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-top:1px solid var(--line);margin-top:10px}
+.stotal span{font-size:.92rem;font-weight:700;color:var(--text)}
+.stotal strong{font-family:'Plus Jakarta Sans';font-size:1.45rem;color:var(--text)}
+.trust-list{padding:16px 24px;border-top:1px solid var(--line-2);display:grid;gap:9px;list-style:none;margin:0}
+.trust-list li{display:flex;gap:9px;font-size:.79rem;color:var(--text-2)}
+.trust-list i{color:var(--mint-500);font-size:.7rem;margin-top:5px;flex:none}
+.powered{padding:14px 24px;border-top:1px solid var(--line-2);text-align:center;font-size:.74rem;color:var(--text-3)}
+.powered i{margin:0 2px}
+
+/* Success page */
+.success{max-width:640px;margin:clamp(30px,5vw,70px) auto;text-align:center;padding:0 var(--gut)}
+.success__icon{width:90px;height:90px;border-radius:50%;background:var(--g-mint);display:grid;place-items:center;margin:0 auto 24px;color:#fff;font-size:2rem;box-shadow:0 12px 30px rgba(16,185,129,.3);animation:popIn .5s var(--e) both}
+@keyframes popIn{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+.success h1{font-size:clamp(1.6rem,3.4vw,2.2rem);margin-bottom:12px}
+.success p{font-size:1rem;margin-bottom:28px;max-width:480px;margin-inline:auto}
+.success__id{display:inline-flex;align-items:center;gap:9px;padding:10px 22px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);font-size:.88rem;font-weight:600;margin-bottom:28px}
+.success__id code{font-family:monospace;color:var(--brand-600);font-weight:700;font-size:1rem}
+.success__actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:36px}
+.success__details{text-align:left;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff;overflow:hidden;margin:0}
+.success__row{display:grid;grid-template-columns:170px 1fr;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line-2);font-size:.88rem}
+.success__row:last-child{border-bottom:0}
+.success__row:nth-child(odd){background:var(--surface-2)}
+.success__row dt{color:var(--text-3);font-weight:600}
+.success__row dd{color:var(--text);font-weight:500;margin:0}
+.success__next{margin-top:36px;padding:28px;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff;text-align:left}
+.success__next h3{margin-bottom:14px}
+.success__next ul{display:grid;gap:10px;list-style:none;margin:0}
+.success__next li{display:flex;gap:11px;font-size:.9rem}
+.success__next li i{color:var(--brand-600);margin-top:5px;font-size:.78rem;flex:none}
+
+/* Checkout page shell */
+.checkout .sec-head{margin-bottom:30px}
+.checkout__native{max-width:100%}
+
+/* Responsive */
+@media (max-width:980px){
+  .checkout__grid{grid-template-columns:minmax(0,1fr)}
+  .summary{position:static;order:-1}
+  /* Order table scrolls horizontally inside the collapsed single column */
+  #dsOrderTableBlock .block__body{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+@media (max-width:700px){
+  /* Review cards get some air once a column drops below ~300px */
+  #dsReviewCards{grid-template-columns:1fr!important}
+}
+@media (max-width:600px){
+  .woocommerce form .form-row-first,.woocommerce form .form-row-last{width:100%;float:none}
+  .step-nav{flex-direction:column-reverse}
+  .step-nav .btn:first-child{max-width:none}
+  .success__row{grid-template-columns:1fr;gap:3px}
+  .block__body{padding:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ds-checkout .step-panel{animation:none}
+  .success__icon{animation:none}
+}
