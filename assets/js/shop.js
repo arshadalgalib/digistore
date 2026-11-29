@@ -35,8 +35,10 @@
       const v = list(t);
       if (v.length) attrs[t] = v;
     });
+    const catsParam = u.searchParams.has('cat') ? list('cat') : (Array.isArray(cfg.initialCats) ? [...cfg.initialCats] : []);
+    const tagsParam = (u.searchParams.has('tags') || u.searchParams.has('tag')) ? (list('tags').length ? list('tags') : list('tag')) : (Array.isArray(cfg.initialTags) ? [...cfg.initialTags] : []);
     return {
-      q: g('s'), cats: list('cat'), tags: list('tags'),
+      q: g('s'), cats: catsParam, tags: tagsParam,
       attrs,
       min: g('min_price') !== '' ? parseFloat(g('min_price')) : null,
       max: g('max_price') !== '' ? parseFloat(g('max_price')) : null,
@@ -142,6 +144,7 @@
       S.paged = 1; fetchResults();
     } else if (el.matches('[data-f="stock"]')) {
       S.stock = el.checked ? el.value : '';
+      $$(`[data-f="stock"][value="${CSS.escape(S.stock)}"]`).forEach(rb => { rb.checked = true; });
       S.paged = 1; fetchResults();
     } else if (el.matches('[data-f="sale"]')) {
       S.sale = el.checked;
@@ -165,27 +168,43 @@
     S.paged = 1; fetchResults();
   });
 
+  function syncPriceDOM(a, b) {
+    $$('[data-slider]').forEach(sc => {
+      const lo = parseFloat(sc.dataset.lo), hi = parseFloat(sc.dataset.hi);
+      const va = (a !== null && a !== undefined) ? a : lo;
+      const vb = (b !== null && b !== undefined) ? b : hi;
+      const rMin = $('[data-rmin]', sc), rMax = $('[data-rmax]', sc);
+      if (rMin) rMin.value = va;
+      if (rMax) rMax.value = vb;
+      const wrap = sc.closest('.prange');
+      const pMin = wrap ? $('[data-pmin]', wrap) : null;
+      const pMax = wrap ? $('[data-pmax]', wrap) : null;
+      if (pMin) pMin.value = va;
+      if (pMax) pMax.value = vb;
+      paintSlider(sc);
+    });
+  }
+
   /* price sliders (per rail scope) */
   document.addEventListener('input', (e) => {
     const scope = e.target.closest('[data-slider]');
     if (!scope || (!e.target.matches('[data-rmin]') && !e.target.matches('[data-rmax]'))) return;
     const rMin = $('[data-rmin]', scope), rMax = $('[data-rmax]', scope);
-    const pMin = $('[data-pmin]', scope.closest('.fgroup, [data-rail-filters], aside') || document);
     let a = parseFloat(rMin.value), b = parseFloat(rMax.value);
     if (a > b - 1) {
       if (document.activeElement === rMin) { rMin.value = a = b - 1; } else { rMax.value = b = a + 1; }
+    }
+    const wrap = scope.closest('.prange');
+    if (wrap) {
+      const pMin = $('[data-pmin]', wrap), pMax = $('[data-pmax]', wrap);
+      if (pMin) pMin.value = a;
+      if (pMax) pMax.value = b;
     }
     paintSlider(scope);
     clearTimeout(scope._t);
     scope._t = setTimeout(() => {
       S.min = parseFloat(rMin.value); S.max = parseFloat(rMax.value); S.paged = 1;
-      // Mirror numbers + twin slider.
-      $$('[data-slider]').forEach(other => {
-        if (other === scope) return;
-        $('[data-rmin]', other).value = rMin.value;
-        $('[data-rmax]', other).value = rMax.value;
-        paintSlider(other);
-      });
+      syncPriceDOM(S.min, S.max);
       fetchResults();
     }, 350);
   });
@@ -197,8 +216,9 @@
       const lo = parseFloat(scope.dataset.lo), hi = parseFloat(scope.dataset.hi);
       let a = Math.max(lo, Math.min(parseFloat($('[data-pmin]', wrap).value || lo), parseFloat($('[data-rmax]', scope).value) - 1));
       let b = Math.min(hi, Math.max(parseFloat($('[data-pmax]', wrap).value || hi), parseFloat($('[data-rmin]', scope).value) + 1));
-      $('[data-rmin]', scope).value = a; $('[data-rmax]', scope).value = b;
-      S.min = a; S.max = b; S.paged = 1; paintSlider(scope); fetchResults();
+      S.min = a; S.max = b; S.paged = 1;
+      syncPriceDOM(a, b);
+      fetchResults();
     }
   });
   function paintSlider(scope) {
@@ -298,20 +318,21 @@
       const v = rest.join(':');
       if (k === 'q') { S.q = ''; $$('[data-shop-search]').forEach(i => i.value = ''); }
       if (k === 'cat') { S.cats = S.cats.filter(x => x !== v); syncPills(); }
-      if (k === 'price') { S.min = S.max = null; }
-      if (k === 'rating') S.ratings = S.ratings.filter(x => x !== v);
-      if (k === 'attr') { const t = rest[0], vv = rest.slice(1).join(':'); S.attrs[t] = (S.attrs[t] || []).filter(x => x !== vv); }
-      if (k === 'stock') S.stock = '';
-      if (k === 'sale') S.sale = false;
-      if (k === 'tag') S.tags = S.tags.filter(x => x !== v);
+      if (k === 'price') { S.min = S.max = null; syncPriceDOM(null, null); }
+      if (k === 'rating') { S.ratings = S.ratings.filter(x => x !== v); $$(`[data-f="rating"][value="${CSS.escape(v)}"]`).forEach(cb => cb.checked = false); }
+      if (k === 'attr') { const t = rest[0], vv = rest.slice(1).join(':'); S.attrs[t] = (S.attrs[t] || []).filter(x => x !== vv); $$(`[data-f="attr"][data-tax="${CSS.escape(t)}"][value="${CSS.escape(vv)}"]`).forEach(cb => cb.checked = false); }
+      if (k === 'stock') { S.stock = ''; $$('[data-f="stock"][value=""]').forEach(rb => rb.checked = true); }
+      if (k === 'sale') { S.sale = false; $$('[data-f="sale"]').forEach(cb => cb.checked = false); }
+      if (k === 'tag') { S.tags = S.tags.filter(x => x !== v); $$(`[data-tag="${CSS.escape(v)}"]`).forEach(b => b.classList.remove('on')); }
       S.paged = 1; fetchResults(); return;
     }
     if (e.target.closest('[data-clear-all]')) {
       e.preventDefault();
-      S = { ...DEF, perpage: S.perpage, view: S.view, orderby: DEF.orderby };
+      S = { ...DEF, cats: [], tags: [], attrs: {}, ratings: [], perpage: S.perpage, view: S.view, orderby: DEF.orderby };
       $$('[data-shop-search]').forEach(i => i.value = '');
       syncPills();
-      // Uncheck all rail inputs then refetch (server re-renders rail states on next full load; for AJAX keep DOM + state aligned).
+      syncPriceDOM(null, null);
+      // Uncheck all rail inputs then refetch (keep DOM + state aligned).
       $$('[data-f="cat"],[data-f="rating"],[data-f="attr"],[data-f="sale"]').forEach(cb => cb.checked = false);
       $$('[data-f="stock"][value=""]').forEach(cb => cb.checked = true);
       $$('[data-tag]').forEach(b => b.classList.remove('on'));
@@ -376,7 +397,7 @@
           const d = document.createElement('div');
           d.className = 'nores'; d.setAttribute('data-nores', '');
           d.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i><h3>No products match your filters</h3><p>Try widening your price range, removing a filter, or searching for a different keyword.</p><button type="button" class="btn btn--brand" data-clear-all><i class="fa-solid fa-rotate-left"></i> Reset all filters</button>`;
-          results.appendChild(d);
+          grid.insertAdjacentElement('afterend', d);
         }
         if (scroll) $('.shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       })

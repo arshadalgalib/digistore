@@ -102,14 +102,20 @@ function dkb_install() {
 	}
 	dkb_migrate_product_refs();
 	update_option( 'dkb_db_version', DKB_VERSION );
-	// Keep /docs/ rewrites working without a manual Permalinks visit.
-	flush_rewrite_rules();
+	// Defer rewrite flush until after CPT (prio 6) and /docs-category/ rules (prio 30) are registered.
+	update_option( 'dkb_flush_rewrites', '1', false );
 }
 add_action( 'init', function() {
 	if ( get_option( 'dkb_db_version' ) !== DKB_VERSION ) {
 		dkb_install();
 	}
 }, 4 );
+add_action( 'init', function() {
+	if ( get_option( 'dkb_flush_rewrites' ) ) {
+		delete_option( 'dkb_flush_rewrites' );
+		flush_rewrite_rules( false );
+	}
+}, 99 );
 
 /**
  * 1.3.0: stored product refs were ints (i:456;) which never match the
@@ -168,14 +174,19 @@ function dkb_seed_defaults() {
 /* Frontend assets                                                     */
 /* ------------------------------------------------------------------ */
 
+function dkb_is_kb_template_page() {
+	return is_singular( DKB_CPT )
+		|| is_post_type_archive( DKB_CPT )
+		|| is_tax( array( DKB_CAT_FALLBACK, DKB_TAG ) )
+		|| '' !== (string) get_query_var( 'dkb_pcat' )
+		|| is_page_template( 'page-help-center.php' );
+}
+
 function dkb_is_kb_page() {
-	if ( is_singular( DKB_CPT ) || is_post_type_archive( DKB_CPT ) || is_tax( array( dkb_cat_tax(), DKB_TAG ) ) ) {
+	if ( dkb_is_kb_template_page() ) {
 		return true;
 	}
 	global $post;
-	if ( is_page_template( 'page-help-center.php' ) ) {
-		return true;
-	}
 	if ( $post instanceof WP_Post ) {
 		$content = (string) $post->post_content;
 		if (
@@ -189,8 +200,8 @@ function dkb_is_kb_page() {
 	if ( is_singular( 'product' ) || ( function_exists( 'is_product' ) && is_product() ) ) {
 		return true; // product docs tab needs KB styles/scripts.
 	}
-	if ( isset( $_GET['acc'] ) && in_array( sanitize_key( $_GET['acc'] ), array( 'tickets', 'downloads' ), true ) ) {
-		return true; // ticket suggestions + account docs.
+	if ( is_page_template( 'page-my-account.php' ) || ( function_exists( 'is_account_page' ) && is_account_page() ) ) {
+		return true; // ticket suggestions + account docs (also works with #tickets hash navigation).
 	}
 	return false;
 }
@@ -218,11 +229,12 @@ add_action( 'wp_enqueue_scripts', function() {
 }, 24 );
 
 /* ------------------------------------------------------------------ */
-/* Speed: KB templates use zero blocks → drop core block CSS there      */
+/* Speed: dedicated Help Center / KB archive templates use zero blocks */
+/* Never strip block CSS on WooCommerce product, shop, or account pages*/
 /* ------------------------------------------------------------------ */
 
 add_action( 'wp_enqueue_scripts', function() {
-	if ( ! dkb_is_kb_page() ) {
+	if ( ! is_page_template( 'page-help-center.php' ) && ! is_post_type_archive( DKB_CPT ) && ! is_tax( array( DKB_CAT_FALLBACK, DKB_TAG ) ) && '' === (string) get_query_var( 'dkb_pcat' ) ) {
 		return;
 	}
 	foreach ( array( 'wp-block-library', 'wp-block-library-theme', 'global-styles', 'classic-theme-styles', 'core-block-supports' ) as $h ) {
@@ -232,7 +244,8 @@ add_action( 'wp_enqueue_scripts', function() {
 }, 100 );
 
 /* ------------------------------------------------------------------ */
-/* Template routing: archive / single / taxonomy via plugin templates */
+/* Template routing: archive / single / taxonomy via KB templates     */
+/* Never hijack WooCommerce product_cat shop archives!                */
 /* ------------------------------------------------------------------ */
 
 add_filter( 'template_include', function( $template ) {
@@ -242,7 +255,7 @@ add_filter( 'template_include', function( $template ) {
 			return $ours;
 		}
 	}
-	if ( is_post_type_archive( DKB_CPT ) || is_tax( array( dkb_cat_tax(), DKB_TAG ) ) ) {
+	if ( is_post_type_archive( DKB_CPT ) || is_tax( array( DKB_CAT_FALLBACK, DKB_TAG ) ) || '' !== (string) get_query_var( 'dkb_pcat' ) ) {
 		$ours = DKB_DIR . '/templates/archive-kb.php';
 		if ( file_exists( $ours ) ) {
 			return $ours;

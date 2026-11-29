@@ -42,6 +42,13 @@ if ( ! function_exists( 'digistore_ads_render' ) ) {
 		if ( ! get_theme_mod( 'digistore_ads_enabled', false ) ) {
 			return;
 		}
+		// Never inject third-party ad scripts onto Cart, Checkout, or Account pages.
+		if ( ( function_exists( 'is_cart' ) && is_cart() )
+			|| ( function_exists( 'is_checkout' ) && is_checkout() )
+			|| ( function_exists( 'is_account_page' ) && is_account_page() )
+			|| is_page_template( array( 'page-checkout.php', 'page-my-account.php' ) ) ) {
+			return;
+		}
 		$code = get_theme_mod( 'digistore_ads_' . $slot, '' );
 		if ( '' === trim( (string) $code ) ) {
 			return;
@@ -58,11 +65,7 @@ if ( ! function_exists( 'digistore_ads_render' ) ) {
 
 add_action( 'digistore_after_header', function() { digistore_ads_render( 'header' ); } );
 add_action( 'get_footer', function() { digistore_ads_render( 'before_footer' ); } );
-add_action( 'loop_end', function( $query ) {
-	if ( $query->is_main_query() && function_exists( 'is_shop' ) && is_shop() && ! is_search() ) {
-		digistore_ads_render( 'shop' );
-	}
-} );
+add_action( 'digistore_after_shop_grid', function() { digistore_ads_render( 'shop' ); } );
 
 add_action( 'wp_head', function() {
 	echo '<style>.ds-ads{max-width:100%;overflow:hidden;margin:0 auto;text-align:center}.ds-ads ins,.ds-ads iframe{max-width:100%!important}@media(max-width:768px){.ds-ads--no-mobile{display:none}}</style>' . "\n";

@@ -89,12 +89,16 @@ function digistore_customer_stats( $user_id ) {
 		$ids = wc_get_orders( array( 'customer' => $user_id, 'limit' => -1, 'return' => 'ids' ) );
 		$total_orders = count( $ids );
 		$month_ago = strtotime( '-30 days' );
+		$paid_statuses = function_exists( 'wc_get_is_paid_statuses' ) ? wc_get_is_paid_statuses() : array( 'completed', 'processing' );
 		foreach ( $ids as $oid ) {
 			$o = wc_get_order( $oid );
 			if ( ! $o ) {
 				continue;
 			}
-			$total_spent += (float) $o->get_total();
+			if ( $o->has_status( $paid_statuses ) ) {
+				$net = (float) $o->get_total() - (float) $o->get_total_refunded();
+				$total_spent += max( 0.0, $net );
+			}
 			$created = $o->get_date_created();
 			if ( $created && $created->getTimestamp() >= $month_ago && ! $o->has_status( array( 'cancelled', 'refunded', 'failed' ) ) ) {
 				$orders_month++;
@@ -146,18 +150,22 @@ function digistore_customer_downloads( $user_id ) {
 }
 
 function digistore_activity_feed( $user_id, $limit = 6 ) {
-	$feed = array();
+	$feed      = array();
+	$now_utc   = time();
+	$now_local = (int) current_time( 'timestamp' );
 	if ( function_exists( 'wc_get_orders' ) ) {
 		$orders = wc_get_orders( array( 'customer' => $user_id, 'limit' => 5 ) );
 		foreach ( $orders as $o ) {
-			$created = $o->get_date_created();
-			$feed[] = array(
-				'icon' => 'fa-solid fa-credit-card',
-				'bg'   => 'var(--brand-50);color:var(--brand-600)',
-				'title' => sprintf( __( 'Order #%s placed — %s', 'digistore' ), $o->get_order_number(), wp_strip_all_tags( $o->get_formatted_order_total() ) ),
-				'time' => $created ? human_time_diff( $created->getTimestamp() ) . ' ' . __( 'ago', 'digistore' ) : '',
-				'timestamp' => $created ? $created->getTimestamp() : 0,
-				'link' => $o->get_view_order_url(),
+			$created   = $o->get_date_created();
+			$ts_utc    = $created ? $created->getTimestamp() : 0;
+			$plain_tot = html_entity_decode( wp_strip_all_tags( (string) $o->get_formatted_order_total() ), ENT_QUOTES, 'UTF-8' );
+			$feed[]    = array(
+				'icon'       => 'fa-solid fa-credit-card',
+				'bg'         => 'var(--brand-50);color:var(--brand-600)',
+				'title'      => sprintf( __( 'Order #%s placed — %s', 'digistore' ), $o->get_order_number(), $plain_tot ),
+				'time'       => $ts_utc ? human_time_diff( $ts_utc, $now_utc ) . ' ' . __( 'ago', 'digistore' ) : '',
+				'timestamp'  => $ts_utc,
+				'link'       => $o->get_view_order_url(),
 				'link_label' => __( 'Receipt', 'digistore' ),
 			);
 		}
@@ -168,13 +176,15 @@ function digistore_activity_feed( $user_id, $limit = 6 ) {
 			$ticket_url = function_exists( 'dsp_account_url' )
 				? dsp_account_url( array( 'ticket' => isset( $t['id'] ) ? $t['id'] : 0 ) )
 				: '#pg-tickets';
+			$t_local    = strtotime( (string) $t['date'] ) ?: 0;
+			$t_utc      = $t_local ? ( $t_local - ( $now_local - $now_utc ) ) : 0;
 			$feed[] = array(
-				'icon'      => 'fa-solid fa-message',
-				'bg'        => 'var(--sky-50);color:var(--sky-500)',
-				'title'     => sprintf( __( 'Ticket %s — %s', 'digistore' ), $ref, $t['subject'] ),
-				'time'      => human_time_diff( strtotime( $t['date'] ) ) . ' ' . __( 'ago', 'digistore' ),
-				'timestamp' => strtotime( $t['date'] ),
-				'link'      => $ticket_url,
+				'icon'       => 'fa-solid fa-message',
+				'bg'         => 'var(--sky-50);color:var(--sky-500)',
+				'title'      => sprintf( __( 'Ticket %s — %s', 'digistore' ), $ref, $t['subject'] ),
+				'time'       => $t_local ? human_time_diff( $t_local, $now_local ) . ' ' . __( 'ago', 'digistore' ) : '',
+				'timestamp'  => $t_utc,
+				'link'       => $ticket_url,
 				'link_label' => __( 'View', 'digistore' ),
 			);
 		}
@@ -182,13 +192,15 @@ function digistore_activity_feed( $user_id, $limit = 6 ) {
 	if ( function_exists( 'dsr_list' ) && function_exists( 'dsr_is_enabled' ) && dsr_is_enabled() ) {
 		$refunds = dsr_list( array( 'viewer_id' => $user_id, 'customer_id' => $user_id, 'page' => 1, 'per_page' => 5 ) );
 		foreach ( $refunds['requests'] as $r ) {
+			$r_local = strtotime( (string) $r['request_date'] ) ?: 0;
+			$r_utc   = $r_local ? ( $r_local - ( $now_local - $now_utc ) ) : 0;
 			$feed[] = array(
-				'icon'      => 'fa-solid fa-rotate-left',
-				'bg'        => 'var(--mint-50);color:var(--mint-500)',
-				'title'     => sprintf( __( 'Refund %s — %s', 'digistore' ), $r['number'], function_exists( 'dsr_status_label' ) ? dsr_status_label( $r['status'] ) : $r['status'] ),
-				'time'      => human_time_diff( strtotime( $r['request_date'] ) ) . ' ' . __( 'ago', 'digistore' ),
-				'timestamp' => strtotime( $r['request_date'] ),
-				'link'      => function_exists( 'dsr_account_url' ) ? dsr_account_url( array( 'refund' => (int) $r['id'] ) ) : '#pg-refunds',
+				'icon'       => 'fa-solid fa-rotate-left',
+				'bg'         => 'var(--mint-50);color:var(--mint-500)',
+				'title'      => sprintf( __( 'Refund %s — %s', 'digistore' ), $r['number'], function_exists( 'dsr_status_label' ) ? dsr_status_label( $r['status'] ) : $r['status'] ),
+				'time'       => $r_local ? human_time_diff( $r_local, $now_local ) . ' ' . __( 'ago', 'digistore' ) : '',
+				'timestamp'  => $r_utc,
+				'link'       => function_exists( 'dsr_account_url' ) ? dsr_account_url( array( 'refund' => (int) $r['id'] ) ) : '#pg-refunds',
 				'link_label' => __( 'View', 'digistore' ),
 			);
 		}

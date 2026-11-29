@@ -80,23 +80,61 @@ function dkb_can_view( $post_id, $user_id = null ) {
 }
 
 /**
- * Exclude restricted articles from frontend queries server-side.
+ * Exclude restricted articles from frontend queries server-side
+ * (KB archives, site search, feeds — never touching WooCommerce product_cat shop queries).
  */
 add_action( 'pre_get_posts', function( $q ) {
 	if ( is_admin() || ! $q->is_main_query() ) {
 		return;
 	}
 	$types = (array) $q->get( 'post_type' );
-	$on_kb = in_array( DKB_CPT, $types, true ) || $q->is_tax( array( dkb_cat_tax(), DKB_TAG ) ) || $q->is_post_type_archive( DKB_CPT );
+	$on_kb = in_array( DKB_CPT, $types, true )
+		|| $q->is_tax( array( DKB_CAT_FALLBACK, DKB_TAG ) )
+		|| '' !== (string) $q->get( 'dkb_pcat' )
+		|| $q->is_post_type_archive( DKB_CPT );
+
+	$uid = get_current_user_id();
+	$is_staff = $uid && ( user_can( $uid, 'manage_options' ) || ( function_exists( 'dsp_is_staff' ) && dsp_is_staff( $uid ) ) );
+	if ( $is_staff ) {
+		return;
+	}
+
+	// On global site search or feeds, exclude non-public KB articles so restricted docs never leak.
+	if ( ! $on_kb && ( $q->is_search() || $q->is_feed() ) ) {
+		// Only apply if kb_article could be in the query (not explicitly targeting products/posts only).
+		if ( empty( $types ) || in_array( 'any', $types, true ) || in_array( DKB_CPT, $types, true ) ) {
+			$restricted_ids = get_posts( array(
+				'post_type'      => DKB_CPT,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_query'     => array(
+					array(
+						'key'     => '_dkb_visibility',
+						'value'   => 'public',
+						'compare' => '!=',
+					),
+				),
+			) );
+			$deny = array();
+			foreach ( (array) $restricted_ids as $rid ) {
+				if ( ! dkb_can_view( $rid, $uid ) ) {
+					$deny[] = (int) $rid;
+				}
+			}
+			if ( $deny ) {
+				$not_in = array_map( 'absint', (array) $q->get( 'post__not_in' ) );
+				$q->set( 'post__not_in', array_values( array_unique( array_merge( $not_in, $deny ) ) ) );
+			}
+		}
+		return;
+	}
+
 	if ( ! $on_kb ) {
 		return;
 	}
-	// Only published for guests; logged-in filtering happens per-article via dkb_can_view
-	// plus a meta-query pre-filter for the common cases (perf: avoids loading restricted rows).
-	$uid = get_current_user_id();
-	if ( $uid && ( user_can( $uid, 'manage_options' ) || ( function_exists( 'dsp_is_staff' ) && dsp_is_staff( $uid ) ) ) ) {
-		return;
-	}
+
 	$meta = $q->get( 'meta_query' );
 	if ( ! is_array( $meta ) ) {
 		$meta = array();
@@ -110,6 +148,60 @@ add_action( 'pre_get_posts', function( $q ) {
 		$q->set( 'meta_query', $meta );
 	}
 } );
+
+/**
+ * Enforce KB visibility rules on the WordPress REST API (/wp-json/wp/v2/kb-articles).
+ * Prevents unauthenticated or unauthorized users from reading staff/purchaser/member docs.
+ */
+add_filter( 'rest_' . DKB_CPT . '_query', function( $args, $request ) {
+	$uid = get_current_user_id();
+	if ( $uid && ( user_can( $uid, 'manage_options' ) || ( function_exists( 'dsp_is_staff' ) && dsp_is_staff( $uid ) ) ) ) {
+		return $args;
+	}
+	if ( ! $uid ) {
+		$meta = isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ? $args['meta_query'] : array();
+		$meta[] = array(
+			'relation' => 'OR',
+			array( 'key' => '_dkb_visibility', 'value' => 'public', 'compare' => '=' ),
+			array( 'key' => '_dkb_visibility', 'compare' => 'NOT EXISTS' ),
+		);
+		$args['meta_query'] = $meta;
+	} else {
+		// Logged-in non-staff: exclude articles the current user cannot view.
+		$restricted = get_posts( array(
+			'post_type'      => DKB_CPT,
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => array(
+				array( 'key' => '_dkb_visibility', 'value' => 'public', 'compare' => '!=' ),
+			),
+		) );
+		$deny = array();
+		foreach ( (array) $restricted as $rid ) {
+			if ( ! dkb_can_view( $rid, $uid ) ) {
+				$deny[] = (int) $rid;
+			}
+		}
+		if ( $deny ) {
+			$existing = isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array();
+			$args['post__not_in'] = array_values( array_unique( array_merge( $existing, $deny ) ) );
+		}
+	}
+	return $args;
+}, 10, 2 );
+
+add_filter( 'rest_prepare_' . DKB_CPT, function( $response, $post, $request ) {
+	if ( ! dkb_can_view( $post->ID ) ) {
+		return new WP_Error(
+			'dkb_rest_forbidden',
+			__( 'You do not have permission to view this article.', 'digistore' ),
+			array( 'status' => is_user_logged_in() ? 403 : 401 )
+		);
+	}
+	return $response;
+}, 10, 3 );
 
 /**
  * Search + widgets must also respect per-article rights.

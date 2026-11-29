@@ -230,11 +230,22 @@ function digistore_price_badge( $badge = '', $type = 'hot' ) {
 }
 
 /**
+ * Return decoded currency symbol (prevents HTML entity double-escaping in JS/text contexts).
+ */
+function digistore_currency_symbol( $currency = '' ) {
+	$raw = function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol( $currency ) : '$';
+	return html_entity_decode( (string) $raw, ENT_QUOTES, 'UTF-8' );
+}
+
+/**
  * Format price currency.
  */
 function digistore_format_price( $price ) {
-	$symbol = function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '৳';
-	return $symbol . ' ' . number_format( floatval( $price ), 0 );
+	if ( function_exists( 'wc_price' ) ) {
+		return html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' );
+	}
+	$symbol = digistore_currency_symbol();
+	return $symbol . ' ' . number_format( floatval( $price ), 2 );
 }
 
 /**
@@ -254,7 +265,7 @@ function digistore_breadcrumbs() {
 	echo '<a itemprop="item" href="' . esc_url( home_url( '/' ) ) . '"><span itemprop="name">' . esc_html__( 'Home', 'digistore' ) . '</span></a>';
 	echo '<meta itemprop="position" content="1" />';
 	echo '</li>';
-	echo '<span class="sep">/</span>';
+	echo '<li class="sep" aria-hidden="true">/</li>';
 
 	$position = 2;
 
@@ -266,13 +277,13 @@ function digistore_breadcrumbs() {
 			echo '<a itemprop="item" href="' . esc_url( get_term_link( $term ) ) . '"><span itemprop="name">' . esc_html( $term->name ) . '</span></a>';
 			echo '<meta itemprop="position" content="' . esc_attr( $position++ ) . '" />';
 			echo '</li>';
-			echo '<span class="sep">/</span>';
+			echo '<li class="sep" aria-hidden="true">/</li>';
 		} else {
 			echo '<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">';
 			echo '<a itemprop="item" href="' . esc_url( get_post_type_archive_link( 'product' ) ) . '"><span itemprop="name">' . esc_html__( 'Products', 'digistore' ) . '</span></a>';
 			echo '<meta itemprop="position" content="' . esc_attr( $position++ ) . '" />';
 			echo '</li>';
-			echo '<span class="sep">/</span>';
+			echo '<li class="sep" aria-hidden="true">/</li>';
 		}
 		echo '<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem" aria-current="page">';
 		echo '<span itemprop="name">' . esc_html( get_the_title() ) . '</span>';

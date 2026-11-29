@@ -25,16 +25,13 @@ add_action( 'admin_enqueue_scripts', function( $hook ) {
 function dsd_render_box( $post ) {
 	wp_nonce_field( 'dsd_save', 'dsd_nonce' );
 	$versions = dsd_versions( $post->ID );
-	if ( empty( $versions ) ) {
-		$versions = array( array( 'version' => '', 'date' => gmdate( 'Y-m-d' ), 'notes' => '', 'files' => array() ) );
-	}
 	?>
 	<div id="dsd-versions">
-		<p class="description"><?php esc_html_e( 'Newest first. Files are served only through signed expiring links — never expose direct URLs. Adding a new version notifies owners.', 'digistore' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Newest first. Files are served only through signed expiring links. Leave empty if this product does not use versioned downloads. Adding a new version notifies owners.', 'digistore' ); ?></p>
 		<?php foreach ( $versions as $vi => $ver ) : ?>
 			<div class="dsd-ver" data-i="<?php echo esc_attr( $vi ); ?>" style="border:1px solid #dcdcde;border-radius:8px;padding:12px;margin-bottom:12px">
 				<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-					<label><?php esc_html_e( 'Version', 'digistore' ); ?> <input type="text" name="dsd[<?php echo esc_attr( $vi ); ?>][version]" value="<?php echo esc_attr( $ver['version'] ); ?>" placeholder="1.0.0" required></label>
+					<label><?php esc_html_e( 'Version', 'digistore' ); ?> <input type="text" name="dsd[<?php echo esc_attr( $vi ); ?>][version]" value="<?php echo esc_attr( $ver['version'] ); ?>" placeholder="1.0.0"></label>
 					<label><?php esc_html_e( 'Release date', 'digistore' ); ?> <input type="date" name="dsd[<?php echo esc_attr( $vi ); ?>][date]" value="<?php echo esc_attr( $ver['date'] ); ?>"></label>
 					<button type="button" class="button dsd-ver-remove"><?php esc_html_e( 'Remove version', 'digistore' ); ?></button>
 				</div>
@@ -98,6 +95,7 @@ add_action( 'save_post', function( $post_id ) {
 				continue;
 			}
 			$files[] = array( 'att' => $att, 'name' => sanitize_text_field( $f['name'] ?? '' ) );
+			update_post_meta( $att, '_dsd_protected', 1 );
 		}
 		$new[] = array( 'version' => $version, 'date' => $date, 'notes' => sanitize_textarea_field( $row['notes'] ?? '' ), 'files' => $files );
 	}

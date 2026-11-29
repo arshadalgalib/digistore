@@ -69,7 +69,7 @@ function digistore_scripts() {
 		);
 	}
 
-	if ( is_singular( 'product' ) || is_post_type_archive( 'product' ) || is_tax( 'product_cat' ) ) {
+	if ( is_singular( 'product' ) || is_post_type_archive( 'product' ) || is_tax( 'product_cat' ) || is_search() ) {
 		wp_enqueue_style(
 			'digistore-product',
 			DIGISTORE_URI . '/assets/css/product.css',
@@ -78,7 +78,7 @@ function digistore_scripts() {
 		);
 	}
 
-	if ( function_exists( 'is_shop' ) && ( is_shop() || is_product_taxonomy() || is_product_category() || is_product_tag() ) ) {
+	if ( is_search() || ( function_exists( 'is_shop' ) && ( is_shop() || is_product_taxonomy() || is_product_category() || is_product_tag() ) ) ) {
 		wp_enqueue_style(
 			'digistore-shop',
 			DIGISTORE_URI . '/assets/css/shop.css',
@@ -188,7 +188,8 @@ function digistore_scripts() {
 			'homeUrl'     => home_url( '/' ),
 			'checkoutUrl' => esc_url( $checkout_url ),
 			'accountUrl'  => esc_url( $account_url ),
-			'currency'    => function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : 'BDT',
+			'currency'    => function_exists( 'digistore_currency_symbol' ) ? digistore_currency_symbol() : '$',
+			'decimals'    => function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2,
 			'wcActive'    => class_exists( 'WooCommerce' ),
 			'userId'      => get_current_user_id(),
 		)
@@ -265,6 +266,21 @@ function digistore_scripts() {
 			}
 		}
 
+		$initial_cats = array();
+		$initial_tags = array();
+		if ( function_exists( 'is_product_category' ) && is_product_category() ) {
+			$qo = get_queried_object();
+			if ( $qo && ! empty( $qo->slug ) ) {
+				$initial_cats[] = $qo->slug;
+			}
+		}
+		if ( function_exists( 'is_product_tag' ) && is_product_tag() ) {
+			$qo = get_queried_object();
+			if ( $qo && ! empty( $qo->slug ) ) {
+				$initial_tags[] = $qo->slug;
+			}
+		}
+
 		wp_localize_script(
 			'digistore-shop',
 			'digistoreShop',
@@ -277,6 +293,8 @@ function digistore_scripts() {
 				'attrTaxes'   => $attr_taxes,
 				'attrLabels'  => $attr_labels,
 				'catLabels'   => $cat_labels,
+				'initialCats' => $initial_cats,
+				'initialTags' => $initial_tags,
 			)
 		);
 	}

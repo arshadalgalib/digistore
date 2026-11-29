@@ -18,13 +18,24 @@ $product = function_exists( 'wc_get_product' ) ? wc_get_product( $post_id ) : nu
 $rating  = $product ? (float) $product->get_average_rating() : (float) get_post_meta( $post_id, '_product_rating', true );
 $rcount  = $product ? (int) $product->get_review_count() : 0;
 
-// Distribution from approved comments.
+// Distribution from real WooCommerce rating counts or approved review comments (never fabricated).
 $dist = array( 5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0 );
-$comments = get_approved_comments( $post_id, array( 'order' => 'DESC', 'number' => 200 ) );
-foreach ( $comments as $c ) {
-	$r = (int) get_comment_meta( $c->comment_ID, 'rating', true );
-	if ( $r >= 1 && $r <= 5 ) {
-		$dist[ $r ]++;
+if ( $product && method_exists( $product, 'get_rating_counts' ) ) {
+	$wc_counts = (array) $product->get_rating_counts();
+	foreach ( $wc_counts as $star_val => $star_cnt ) {
+		$star_int = (int) $star_val;
+		if ( $star_int >= 1 && $star_int <= 5 ) {
+			$dist[ $star_int ] = (int) $star_cnt;
+		}
+	}
+}
+if ( 0 === array_sum( $dist ) ) {
+	$comments = get_approved_comments( $post_id, array( 'order' => 'DESC', 'number' => 200 ) );
+	foreach ( $comments as $c ) {
+		$r = (int) get_comment_meta( $c->comment_ID, 'rating', true );
+		if ( $r >= 1 && $r <= 5 ) {
+			$dist[ $r ]++;
+		}
 	}
 }
 $total_rated = array_sum( $dist );
@@ -32,8 +43,6 @@ if ( $total_rated > 0 ) {
 	foreach ( $dist as $k => $v ) {
 		$dist[ $k ] = (int) round( $v / $total_rated * 100 );
 	}
-} elseif ( $rcount > 0 ) {
-	$dist = array( 5 => 82, 4 => 13, 3 => 3, 2 => 1, 1 => 1 );
 }
 ?>
 <section class="block rv" id="reviews">

@@ -23,10 +23,11 @@ function dsp_upload_dir() {
     if (!file_exists($dir)) {
         wp_mkdir_p($dir);
     }
-    // Block direct web access; files are served through the download handler.
+    // Block direct web access on both Apache 2.2 and Apache 2.4+; files are served through the download handler.
     $htaccess = $dir . '/.htaccess';
-    if (!file_exists($htaccess)) {
-        @file_put_contents($htaccess, "Deny from all\n");
+    $ht_rules = "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n";
+    if (!file_exists($htaccess) || false === strpos((string)@file_get_contents($htaccess), 'Require all denied')) {
+        @file_put_contents($htaccess, $ht_rules);
     }
     $index = $dir . '/index.php';
     if (!file_exists($index)) {
@@ -43,12 +44,28 @@ function dsp_attach_files($message_id, array $files) {
     $message_id = (int)$message_id;
     if (!$message_id) return 0;
 
-    $max = dsp_max_upload_bytes();
-    $allowed = dsp_allowed_extensions();
-    $dir = dsp_upload_dir();
-    $attached = 0;
+    $max       = dsp_max_upload_bytes();
+    $max_files = max(1, (int)apply_filters('dsp_max_files_per_message', 5));
+    $allowed   = dsp_allowed_extensions();
+    $dir       = dsp_upload_dir();
+    $attached  = 0;
+
+    // Build explicit MIME allowlist scoped to allowed extensions.
+    $all_mimes     = wp_get_mime_types();
+    $allowed_mimes = [];
+    foreach ($all_mimes as $exts => $mime) {
+        foreach (explode('|', $exts) as $e) {
+            if (in_array(strtolower($e), $allowed, true)) {
+                $allowed_mimes[$exts] = $mime;
+                break;
+            }
+        }
+    }
 
     foreach ($files as $file) {
+        if ($attached >= $max_files) {
+            break;
+        }
         if (!is_array($file) || empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
             continue;
         }
@@ -60,27 +77,34 @@ function dsp_attach_files($message_id, array $files) {
             continue;
         }
         $original = sanitize_file_name($file['name'] ?? '');
-        if ($original === '') {
+        // Reject empty names and executable / double extensions.
+        if ($original === '' || preg_match('/\.(php\d*|phtml|phar|exe|sh|bat|cmd|js|mjs|html?|svg|xml|htaccess)\b/i', $original)) {
             continue;
         }
-        $check = wp_check_filetype($original);
-        $ext = strtolower($check['ext'] ?? '');
-        if ($ext === '' || !in_array($ext, $allowed, true)) {
+        // Verify file content / magic bytes alongside extension.
+        $check = wp_check_filetype_and_ext($file['tmp_name'], $original, $allowed_mimes);
+        $ext   = strtolower((string)($check['ext'] ?? ''));
+        $mime  = (string)($check['type'] ?? '');
+        if ($ext === '' || $mime === '' || !in_array($ext, $allowed, true)) {
             continue;
         }
-        $base = pathinfo($original, PATHINFO_FILENAME);
-        $base = $base !== '' ? $base : 'file';
-        $stored = sprintf('%s-%d-%d.%s', $base, time(), mt_rand(1000, 9999), $ext);
+        try {
+            $rand = bin2hex(random_bytes(10));
+        } catch (Exception $e) {
+            $rand = wp_generate_password(20, false, false);
+        }
+        $stored = sprintf('dsp-%d-%s.%s', $message_id, $rand, $ext);
         $dest = $dir . '/' . $stored;
         if (!move_uploaded_file($file['tmp_name'], $dest)) {
             continue;
         }
+        @chmod($dest, 0600);
 
         $ok = $wpdb->insert(dsp_table('attachments'), [
             'message_id' => $message_id,
             'file_name'  => $original,
             'file_path'  => $dest,
-            'mime_type'  => !empty($check['type']) ? $check['type'] : (string)@mime_content_type($dest),
+            'mime_type'  => $mime,
             'file_size'  => $size,
             'created_at' => current_time('mysql'),
         ]);

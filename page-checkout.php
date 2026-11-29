@@ -30,7 +30,9 @@ get_header();
 			?>
 			<div class="checkout__native<?php echo $uses_blocks ? ' checkout__blocks' : ''; ?>">
 				<?php
-				if ( $uses_blocks ) {
+				if ( ! class_exists( 'WooCommerce' ) ) {
+					echo '<div class="woocommerce-info">' . esc_html__( 'Checkout requires WooCommerce to be active.', 'digistore' ) . '</div>';
+				} elseif ( $uses_blocks ) {
 					the_content();
 				} else {
 					echo do_shortcode( '[woocommerce_checkout]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

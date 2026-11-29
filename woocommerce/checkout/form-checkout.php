@@ -32,8 +32,8 @@ if ( ! $checkout->is_registration_enabled() && $checkout->is_registration_requir
 }
 
 $step1 = get_theme_mod( 'digistore_co_step1', __( 'Information', 'digistore' ) );
-$step2 = get_theme_mod( 'digistore_co_step2', __( 'Payment', 'digistore' ) );
-$step3 = get_theme_mod( 'digistore_co_step3', __( 'Review', 'digistore' ) );
+$step2 = get_theme_mod( 'digistore_co_step2', __( 'Review', 'digistore' ) );
+$step3 = get_theme_mod( 'digistore_co_step3', __( 'Payment', 'digistore' ) );
 $show_indicator = get_theme_mod( 'digistore_co_indicator', true );
 
 $needs_shipping  = WC()->cart && WC()->cart->needs_shipping_address();
@@ -41,12 +41,12 @@ $order_fields    = $checkout->get_checkout_fields( 'order' );
 $show_ship_block = $needs_shipping || ! empty( $order_fields );
 ?>
 <?php if ( $show_indicator ) : ?>
-<div class="ds-steps-ind" id="dsStepsInd" aria-hidden="true">
-	<div class="hdr__step active" data-step="0"><span class="num">1</span> <?php echo esc_html( $step1 ); ?></div>
-	<i class="fa-solid fa-chevron-right hdr__chev"></i>
-	<div class="hdr__step" data-step="1"><span class="num">2</span> <?php echo esc_html( $step2 ); ?></div>
-	<i class="fa-solid fa-chevron-right hdr__chev"></i>
-	<div class="hdr__step" data-step="2"><span class="num">3</span> <?php echo esc_html( $step3 ); ?></div>
+<div class="ds-steps-ind" id="dsStepsInd" role="navigation" aria-label="<?php esc_attr_e( 'Checkout steps', 'digistore' ); ?>">
+	<button type="button" class="hdr__step active" data-step="0"><span class="num">1</span> <?php echo esc_html( $step1 ); ?></button>
+	<i class="fa-solid fa-chevron-right hdr__chev" aria-hidden="true"></i>
+	<button type="button" class="hdr__step" data-step="1"><span class="num">2</span> <?php echo esc_html( $step2 ); ?></button>
+	<i class="fa-solid fa-chevron-right hdr__chev" aria-hidden="true"></i>
+	<button type="button" class="hdr__step" data-step="2"><span class="num">3</span> <?php echo esc_html( $step3 ); ?></button>
 </div>
 <?php endif; ?>
 
@@ -87,23 +87,28 @@ $show_ship_block = $needs_shipping || ! empty( $order_fields );
 						<?php do_action( 'woocommerce_checkout_after_customer_details' ); ?>
 					</div>
 				</div>
+				<?php else : ?>
+				<div class="ds-ship-hooks" id="dsShipSlot">
+					<?php do_action( 'woocommerce_checkout_shipping' ); ?>
+					<?php do_action( 'woocommerce_checkout_after_customer_details' ); ?>
+				</div>
 				<?php endif; ?>
 
 				<div class="step-nav">
 					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="btn btn--ghost"><i class="fa-solid fa-arrow-left"></i> <?php esc_html_e( 'Back to cart', 'digistore' ); ?></a>
-					<button type="button" class="btn btn--brand btn--lg" data-next="1"><?php esc_html_e( 'Continue to payment', 'digistore' ); ?> <i class="fa-solid fa-arrow-right"></i></button>
+					<button type="button" class="btn btn--brand btn--lg" data-next="1"><?php esc_html_e( 'Continue to review', 'digistore' ); ?> <i class="fa-solid fa-arrow-right"></i></button>
 				</div>
 			</div>
 
-			<!-- STEP 2 — PAYMENT -->
+			<!-- STEP 2 — REVIEW & COUPON -->
 			<div class="step-panel" id="dsStep1">
 				<div class="block">
 					<div class="block__hd">
-						<i class="bi fa-solid fa-credit-card" style="background:var(--brand-50);color:var(--brand-600)"></i>
-						<div><h2><?php echo esc_html( get_theme_mod( 'digistore_co_pay_title', __( 'Payment method', 'digistore' ) ) ); ?></h2><p><?php echo esc_html( get_theme_mod( 'digistore_co_pay_sub', __( 'All transactions are encrypted and secure', 'digistore' ) ) ); ?></p></div>
+						<i class="bi fa-solid fa-list-check" style="background:var(--brand-50);color:var(--brand-600)"></i>
+						<div><h2><?php echo esc_html( get_theme_mod( 'digistore_co_review_title', __( 'Review your details', 'digistore' ) ) ); ?></h2><p><?php echo esc_html( get_theme_mod( 'digistore_co_review_sub', __( 'Confirm your billing details and apply any discount code before paying', 'digistore' ) ) ); ?></p></div>
 					</div>
-					<div class="block__body">
-						<div id="dsPaySlot"><p class="muted"><?php esc_html_e( 'Loading payment methods…', 'digistore' ); ?></p></div>
+					<div class="block__body" style="display:grid;gap:18px">
+						<div id="dsReviewCards" style="display:grid;grid-template-columns:1fr 1fr;gap:14px"></div>
 					</div>
 				</div>
 
@@ -122,28 +127,16 @@ $show_ship_block = $needs_shipping || ! empty( $order_fields );
 
 				<div class="step-nav">
 					<button type="button" class="btn btn--ghost" data-prev="0"><i class="fa-solid fa-arrow-left"></i> <?php esc_html_e( 'Back', 'digistore' ); ?></button>
-					<button type="button" class="btn btn--brand btn--lg" data-next="2"><?php esc_html_e( 'Review order', 'digistore' ); ?> <i class="fa-solid fa-arrow-right"></i></button>
+					<button type="button" class="btn btn--brand btn--lg" data-next="2"><?php esc_html_e( 'Continue to payment', 'digistore' ); ?> <i class="fa-solid fa-arrow-right"></i></button>
 				</div>
 			</div>
 
-			<!-- STEP 3 — REVIEW -->
+			<!-- STEP 3 — PAYMENT & PLACE ORDER (intact WooCommerce #order_review + #payment) -->
 			<div class="step-panel" id="dsStep2">
-				<div class="block">
-					<div class="block__hd">
-						<i class="bi fa-solid fa-list-check" style="background:var(--brand-50);color:var(--brand-600)"></i>
-						<div><h2><?php echo esc_html( get_theme_mod( 'digistore_co_review_title', __( 'Review your order', 'digistore' ) ) ); ?></h2><p><?php echo esc_html( get_theme_mod( 'digistore_co_review_sub', __( 'Please double-check everything before placing your order', 'digistore' ) ) ); ?></p></div>
-					</div>
-					<div class="block__body" style="display:grid;gap:18px">
-						<div id="dsReviewCards" style="display:grid;grid-template-columns:1fr 1fr;gap:14px"></div>
-						<div id="dsTermsSlot"></div>
-						<div id="dsPlaceSlot"></div>
-					</div>
-				</div>
-
 				<div class="block" id="dsOrderTableBlock">
 					<div class="block__hd">
-						<i class="bi fa-solid fa-receipt" style="background:var(--amber-50);color:var(--amber-500)"></i>
-						<div><h2><?php esc_html_e( 'Order details', 'digistore' ); ?></h2></div>
+						<i class="bi fa-solid fa-credit-card" style="background:var(--brand-50);color:var(--brand-600)"></i>
+						<div><h2><?php echo esc_html( get_theme_mod( 'digistore_co_pay_title', __( 'Payment & place order', 'digistore' ) ) ); ?></h2><p><?php echo esc_html( get_theme_mod( 'digistore_co_pay_sub', __( 'All transactions are encrypted and secure', 'digistore' ) ) ); ?></p></div>
 					</div>
 					<div class="block__body">
 						<?php do_action( 'woocommerce_checkout_before_order_review_heading' ); ?>

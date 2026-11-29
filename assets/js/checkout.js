@@ -1,8 +1,8 @@
 /**
  * DigiStore — Native multi-step checkout.
- * Distributes WooCommerce's own nodes into Information → Payment → Review
- * steps without nesting forms, breaking validation, AJAX fragments,
- * gateways or order creation.
+ * Keeps WooCommerce's #order_review and #payment DOM 100% intact in the
+ * final step (no node moving/ripping) so Stripe Payment Element, PayPal
+ * Smart Buttons, Klarna, Square, and all WooCommerce gateways work reliably.
  */
 (function () {
   'use strict';
@@ -15,77 +15,45 @@
   const panels = [$('#dsStep0'), $('#dsStep1'), $('#dsStep2')].filter(Boolean);
   const indicators = $$('#dsStepsInd .hdr__step');
   let current = 0;
-
-  /* ============================================================
-     DISTRIBUTE native nodes into steps (idempotent — re-run safe)
-     ============================================================ */
-  function distribute() {
-    const paySlot = $('#dsPaySlot');
-    const termsSlot = $('#dsTermsSlot');
-    const placeSlot = $('#dsPlaceSlot');
-    if (!paySlot) return;
-
-    // Prefer the payment box rendered inside #order_review (fresh from the
-    // server); fall back to the one already living in the payment slot.
-    let pay = $('#order_review #payment') || paySlot.querySelector('#payment') || $('#payment');
-    if (pay && pay.parentNode !== paySlot) paySlot.appendChild(pay);
-
-    // Defensive: never leave duplicate #payment nodes behind.
-    $$('#payment').forEach(el => { if (el !== pay) el.remove(); });
-
-    // WooCommerce replaces .woocommerce-checkout-payment in place on every
-    // update_order_review response, so the fresh terms + place-order nodes
-    // arrive inside #payment. Replace the stale copies in the review step
-    // instead of piling up duplicates (which caused stale nonces).
-    const freshTerms = pay && pay.querySelector('.woocommerce-terms-and-conditions-wrapper');
-    if (freshTerms && termsSlot) {
-      termsSlot.innerHTML = '';
-      termsSlot.appendChild(freshTerms);
-    }
-    const freshPlace = pay && pay.querySelector('#place_order');
-    if (freshPlace && placeSlot) {
-      placeSlot.innerHTML = '';
-      placeSlot.appendChild(freshPlace);
-    }
-
-    // Placeholder text while payment loads.
-    const ph = paySlot.querySelector('p.muted');
-    if (ph && pay) ph.remove();
-  }
-  distribute();
-
-  // WooCommerce re-renders the payment box on address/shipping/coupon
-  // changes — put everything back after every refresh.
-  if (window.jQuery) {
-    window.jQuery(document.body).on('updated_checkout', () => {
-      distribute();
-      fetchSummary();
-    });
-  }
+  let paymentEntered = false;
 
   /* ============================================================
      STEPS
      ============================================================ */
   function goTo(step) {
-    current = Math.max(0, Math.min(2, step));
+    current = Math.max(0, Math.min(panels.length - 1, step));
     panels.forEach((p, i) => p.classList.toggle('active', i === current));
     indicators.forEach((s, i) => {
       s.classList.remove('active', 'done');
       if (i < current) s.classList.add('done');
       if (i === current) s.classList.add('active');
+      s.setAttribute('aria-current', i === current ? 'step' : 'false');
       const num = $('.num', s);
       if (num) {
         num.innerHTML = i < current ? '<i class="fa-solid fa-check"></i>' : (i + 1);
       }
     });
-    if (current === 2) fillReview();
+    if (current === 1) fillReview();
+    if (current === 2) {
+      // Trigger resize + WC checkout refresh once visible so embedded payment iframes (Stripe/PayPal) size accurately.
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+      if (!paymentEntered && window.jQuery) {
+        paymentEntered = true;
+        window.jQuery(document.body).trigger('update_checkout');
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function fieldLabel(el) {
-    const row = el.closest('.form-row');
-    const lab = row ? row.querySelector('label') : null;
-    return lab ? lab.textContent.trim() : 'This field';
+  function isFieldVisible(el, row) {
+    if (el.disabled || el.type === 'hidden') return false;
+    // Select2 hides the native <select> with select2-hidden-accessible while rendering a visible container.
+    if (el.classList.contains('select2-hidden-accessible')) {
+      const container = row ? row.querySelector('.select2-container') : null;
+      return container ? container.offsetParent !== null : true;
+    }
+    if (row && row.offsetParent === null) return false;
+    return el.offsetParent !== null;
   }
 
   function validateStep(idx) {
@@ -93,22 +61,47 @@
     if (!panel) return true;
     let firstBad = null;
     $$('input, select, textarea', panel).forEach(el => {
-      if (!el.required && el.type !== 'email') return;
-      if (el.offsetParent === null && el.type !== 'hidden') return;
-      if (el.disabled) return;
       const row = el.closest('.form-row');
-      let ok = true;
-      if (el.type === 'email' && el.value.trim()) {
-        ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value.trim());
-      } else if (el.required) {
-        ok = el.value.trim().length > 0;
+      const isReq = el.required || (row && row.classList.contains('validate-required'));
+      const isEmail = el.type === 'email' || (row && row.classList.contains('validate-email'));
+      if (!isReq && !isEmail) return;
+      if (!isFieldVisible(el, row)) return;
+      // Skip shipping fields when "Ship to a different address?" is unchecked.
+      const shipWrap = el.closest('.shipping_address');
+      if (shipWrap) {
+        const shipToggle = $('#ship-to-different-address-checkbox');
+        if (shipToggle && !shipToggle.checked) return;
       }
-      if (row) row.classList.toggle('woocommerce-invalid', !ok);
+      // Skip account password/username when "Create an account?" is unchecked.
+      const accWrap = el.closest('.create-account');
+      if (accWrap) {
+        const accToggle = $('#createaccount');
+        if (accToggle && !accToggle.checked) return;
+      }
+
+      const valStr = el.type === 'checkbox' || el.type === 'radio'
+        ? (el.checked ? '1' : '')
+        : String(el.value || '').trim();
+      let ok = true;
+      if (isReq && valStr.length === 0) {
+        ok = false;
+      } else if (isEmail && valStr.length > 0) {
+        ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valStr);
+      }
+      if (row) {
+        row.classList.toggle('woocommerce-invalid', !ok);
+        row.classList.toggle('woocommerce-validated', ok);
+      }
       if (!ok && !firstBad) firstBad = el;
     });
     if (firstBad) {
       window.digistoreToast?.('Please fill in all required fields', 'fa-circle-exclamation');
-      firstBad.focus({ preventScroll: false });
+      const row = firstBad.closest('.form-row');
+      const focusTarget = firstBad.classList.contains('select2-hidden-accessible')
+        ? (row?.querySelector('.select2-selection') || firstBad)
+        : firstBad;
+      focusTarget.focus?.({ preventScroll: false });
+      (row || focusTarget).scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       return false;
     }
     return true;
@@ -125,14 +118,42 @@
     if (prev) {
       e.preventDefault();
       goTo(current - 1);
+      return;
+    }
+    const ind = e.target.closest('#dsStepsInd .hdr__step');
+    if (ind) {
+      const target = parseInt(ind.dataset.step, 10);
+      if (!isNaN(target) && target < current) {
+        e.preventDefault();
+        goTo(target);
+      }
     }
   });
 
-  // Clear invalid state while typing.
-  document.addEventListener('input', (e) => {
+  // Clear invalid state while typing / selecting.
+  const clearInvalid = (e) => {
     const row = e.target.closest?.('.form-row.woocommerce-invalid');
-    if (row && e.target.value.trim()) row.classList.remove('woocommerce-invalid');
-  });
+    if (row && String(e.target.value || '').trim()) row.classList.remove('woocommerce-invalid');
+  };
+  document.addEventListener('input', clearInvalid);
+  document.addEventListener('change', clearInvalid);
+
+  // WooCommerce events: refresh live summary and bounce back to Step 0 if server validation fails on Step 1 fields.
+  if (window.jQuery) {
+    window.jQuery(document.body).on('updated_checkout', () => {
+      fetchSummary();
+      if (current === 1) fillReview();
+    });
+    window.jQuery(document.body).on('checkout_error', () => {
+      if (current !== 0 && panels[0]) {
+        const hasStep0Err = panels[0].querySelector('.woocommerce-invalid, .woocommerce-invalid-required-field');
+        const noticeText = $('.woocommerce-NoticeGroup-checkout, .woocommerce-error')?.textContent || '';
+        if (hasStep0Err || /\b(billing|shipping|email|phone|postcode|zip|address|first name|last name)\b/i.test(noticeText)) {
+          goTo(0);
+        }
+      }
+    });
+  }
 
   /* ============================================================
      COUPON (native form lives in the summary, outside the checkout form)
@@ -157,21 +178,22 @@
   const esc = s => String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   function val(name) {
     const el = form?.querySelector(`[name="${name}"]`);
-    return el ? el.value.trim() : '';
+    if (!el) return '';
+    if (el.tagName === 'SELECT') {
+      return el.options[el.selectedIndex]?.textContent.trim() || el.value.trim();
+    }
+    return el.value.trim();
   }
   function fillReview() {
     const box = $('#dsReviewCards');
     if (!box || !form) return;
-    const method = form.querySelector('input[name="payment_method"]:checked');
-    const methodTitle = method ? (method.closest('li')?.querySelector('label')?.textContent.trim() || method.value) : '—';
     const addr = [val('billing_address_1'), val('billing_city'), val('billing_state'), val('billing_postcode'), val('billing_country')].filter(Boolean).join(', ');
     const total = $('#order_review .order-total .woocommerce-Price-amount')?.textContent.trim()
       || $('#dsSumTotal')?.textContent.trim() || '';
     const cards = [
       { icon: 'fa-user', label: 'Contact', value: [val('billing_first_name'), val('billing_last_name')].filter(Boolean).join(' ') || '—', sub: val('billing_email') || '—', goto: 0 },
-      { icon: 'fa-location-dot', label: 'Billing', value: addr || '—', sub: '', goto: 0 },
-      { icon: 'fa-credit-card', label: 'Payment', value: methodTitle, sub: '', goto: 1 },
-      { icon: 'fa-bag-shopping', label: 'Total', value: total || '—', sub: '', goto: null },
+      { icon: 'fa-location-dot', label: 'Billing', value: addr || '—', sub: val('billing_phone') || '', goto: 0 },
+      { icon: 'fa-bag-shopping', label: 'Order total', value: total || '—', sub: '', goto: null },
     ];
     box.innerHTML = cards.map(c => `
       <div class="rev-card">

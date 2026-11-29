@@ -219,7 +219,7 @@ function dsn_notify( $customer_id, $type, $title, $message = '', array $args = a
 		return false;
 	}
 	global $wpdb;
-	$now = current_time( 'mysql' );
+	$now = current_time( 'mysql', true );
 	$ok = $wpdb->insert(
 		dsn_table(),
 		array(
@@ -275,7 +275,8 @@ function dsn_unread_count( $user_id ) {
 	if ( ! $user_id ) {
 		return 0;
 	}
-	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . dsn_table() . ' WHERE customer_id = %d AND is_read = 0 AND (expires_at IS NULL OR expires_at > NOW())', $user_id ) );
+	$now_utc = current_time( 'mysql', true );
+	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . dsn_table() . ' WHERE customer_id = %d AND is_read = 0 AND (expires_at IS NULL OR expires_at > %s)', $user_id, $now_utc ) );
 }
 
 function dsn_list( $user_id, $page = 1, $per_page = 15, $filter = '' ) {
@@ -284,9 +285,10 @@ function dsn_list( $user_id, $page = 1, $per_page = 15, $filter = '' ) {
 	$page     = max( 1, (int) $page );
 	$per_page = min( 50, max( 1, (int) $per_page ) );
 	$offset   = ( $page - 1 ) * $per_page;
+	$now_utc  = current_time( 'mysql', true );
 
-	$where  = 'customer_id = %d AND (expires_at IS NULL OR expires_at > NOW())';
-	$params = array( $user_id );
+	$where  = 'customer_id = %d AND (expires_at IS NULL OR expires_at > %s)';
+	$params = array( $user_id, $now_utc );
 	if ( 'unread' === $filter ) {
 		$where .= ' AND is_read = 0';
 	} elseif ( '' !== $filter ) {
@@ -342,11 +344,11 @@ function dsn_delete_user_data( $user_id ) {
 }
 
 function dsn_time_ago( $mysql_date ) {
-	$ts = strtotime( $mysql_date );
+	$ts = strtotime( $mysql_date . ' UTC' );
 	if ( ! $ts ) {
 		return '';
 	}
-	$diff = time() - $ts;
+	$diff = max( 0, time() - $ts );
 	if ( $diff < 60 ) {
 		return __( 'just now', 'digistore' );
 	}
@@ -359,7 +361,7 @@ function dsn_time_ago( $mysql_date ) {
 	if ( $diff < 86400 * 7 ) {
 		return sprintf( __( '%s ago', 'digistore' ), sprintf( _n( '%d day', '%d days', (int) ( $diff / 86400 ), 'digistore' ), (int) ( $diff / 86400 ) ) );
 	}
-	return date_i18n( get_option( 'date_format' ), $ts );
+	return wp_date( get_option( 'date_format' ), $ts );
 }
 
 /* ------------------------------------------------------------------ */
@@ -375,11 +377,12 @@ add_action( 'woocommerce_order_status_completed', function( $order_id ) {
 	if ( ! $order || ! absint( $order->get_user_id() ) ) {
 		return;
 	}
+	$total_plain = html_entity_decode( wp_strip_all_tags( $order->get_formatted_order_total() ), ENT_QUOTES, 'UTF-8' );
 	dsn_notify(
 		absint( $order->get_user_id() ),
 		'order',
 		sprintf( __( 'Order #%s completed', 'digistore' ), $order->get_order_number() ),
-		sprintf( __( 'Your files are ready. Total: %s.', 'digistore' ), wp_strip_all_tags( $order->get_formatted_order_total() ) ),
+		sprintf( __( 'Your files are ready. Total: %s.', 'digistore' ), $total_plain ),
 		array( 'object_type' => 'order', 'object_id' => $order->get_id(), 'action_url' => $order->get_view_order_url() )
 	);
 }, 20 );
@@ -417,11 +420,12 @@ add_action( 'dsr_refund_processed', function( $request_id, $refund_id, $amount, 
 		return;
 	}
 	$account = function_exists( 'dsr_account_url' ) ? dsr_account_url( array( 'refund' => absint( $request_id ) ) ) : home_url( '/my-account/' );
+	$amt_plain = function_exists( 'wc_price' ) ? html_entity_decode( wp_strip_all_tags( wc_price( (float) $amount ) ), ENT_QUOTES, 'UTF-8' ) : (string) $amount;
 	dsn_notify(
 		absint( $row['customer_id'] ),
 		'refund',
 		sprintf( __( 'Refund %s processed', 'digistore' ), $row['number'] ),
-		sprintf( __( 'Amount refunded: %s.', 'digistore' ), function_exists( 'wc_price' ) ? wp_strip_all_tags( wc_price( (float) $amount ) ) : (string) $amount ),
+		sprintf( __( 'Amount refunded: %s.', 'digistore' ), $amt_plain ),
 		array( 'object_type' => 'refund', 'object_id' => absint( $request_id ), 'action_url' => $account )
 	);
 }, 20, 4 );

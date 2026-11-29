@@ -13,10 +13,24 @@
         }).then(function(r) { return r.json(); });
     }
     function setBadge(n) {
-        document.querySelectorAll('#dsnCount').forEach(function(el) {
-            if (n > 0) { el.textContent = n > 99 ? '99+' : n; el.style.display = ''; }
-            else el.remove();
-        });
+        var existing = document.querySelectorAll('#dsnCount');
+        if (n > 0) {
+            var label = n > 99 ? '99+' : String(n);
+            if (existing.length) {
+                existing.forEach(function(el) { el.textContent = label; el.style.display = ''; });
+            } else {
+                var bellBtn = document.getElementById('dsnBell');
+                if (bellBtn) {
+                    var badge = document.createElement('span');
+                    badge.className = 'badge-dot';
+                    badge.id = 'dsnCount';
+                    badge.textContent = label;
+                    bellBtn.appendChild(badge);
+                }
+            }
+        } else {
+            existing.forEach(function(el) { el.remove(); });
+        }
     }
     /* Bell dropdown */
     var wrap = document.getElementById('dsnBellWrap');
@@ -99,10 +113,8 @@
             if (document.hidden) return;
             post('dsn_count', {}).then(function(res) {
                 if (res && res.success && typeof res.data.unread !== 'undefined') {
-                    var cur = document.getElementById('dsnCount');
                     var n = parseInt(res.data.unread, 10) || 0;
-                    if (!cur && n > 0) location.reload();
-                    else setBadge(n);
+                    setBadge(n);
                 }
             });
         }, secs * 1000);

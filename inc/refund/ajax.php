@@ -137,7 +137,7 @@ add_action( 'wp_ajax_dsr_to_ticket', function() {
 		array(
 			'user_id'    => $user_id,
 			'subject'    => sprintf( __( 'Refund %s — %s', 'digistore' ), $request['number'], dsr_reason_label( $request['reason'] ) ),
-			'message'    => $message . "\n\n—\n" . sprintf( __( 'Refund: %s | Order #%s | Requested %s', 'digistore' ), $request['number'], $request['order_id'], wc_price( (float) $request['requested_amount'] ) ),
+			'message'    => $message . "\n\n—\n" . sprintf( __( 'Refund: %s | Order #%s | Requested %s', 'digistore' ), $request['number'], $request['order_id'], dsr_plain_price( (float) $request['requested_amount'] ) ),
 			'category'   => 'billing',
 			'priority'   => 'normal',
 			'product_id' => absint( $request['product_id'] ),
@@ -166,9 +166,15 @@ add_action( 'wp_ajax_dsr_download', function() {
 	if ( ! $file || empty( $file['file_path'] ) || ! is_file( $file['file_path'] ) ) {
 		wp_die( esc_html__( 'File not found.', 'digistore' ), 404 );
 	}
-	$safe_name = str_replace( array( '"', "\r", "\n" ), '', wp_basename( $file['file_name'] ) );
+	$safe_name = str_replace( array( '"', '\\', "\r", "\n" ), '', wp_basename( $file['file_name'] ) );
 	if ( '' === $safe_name ) {
 		$safe_name = 'attachment';
+	}
+	if ( function_exists( 'session_status' ) && PHP_SESSION_ACTIVE === session_status() ) {
+		session_write_close();
+	}
+	while ( ob_get_level() > 0 ) {
+		ob_end_clean();
 	}
 	nocache_headers();
 	header( 'Content-Type: ' . ( $file['mime_type'] ? $file['mime_type'] : 'application/octet-stream' ) );

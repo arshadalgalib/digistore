@@ -13,12 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 get_header();
 
 if ( ! is_user_logged_in() ) {
+	$is_lost_pw = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'lost-password' );
 	?>
 	<div class="dash dash--login">
 		<div class="wrap" style="max-width:560px;padding-block:clamp(40px,6vw,84px)">
 			<div class="sec-head" style="margin-bottom:28px">
 				<span class="eyebrow"><i class="fa-solid fa-circle-user"></i> <?php esc_html_e( 'My account', 'digistore' ); ?></span>
-				<h2><?php esc_html_e( 'Sign in to your account', 'digistore' ); ?></h2>
+				<h1><?php echo esc_html( $is_lost_pw ? __( 'Reset your password', 'digistore' ) : __( 'Sign in to your account', 'digistore' ) ); ?></h1>
 			</div>
 			<?php
 			if ( function_exists( 'WC' ) ) {
@@ -50,11 +51,6 @@ if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url() && function
 ?>
 
 <div class="dash">
-	<!-- DIGISTORE account dashboard -->
-	<?php
-	// Diagnostic marker (view-source): proves which branch rendered.
-	echo '<!-- DIGISTORE-ACC user:' . get_current_user_id() . ' endpoint:' . ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url() ? 'yes' : 'no' ) . ' -->';
-	?>
 	<div class="wrap dash__grid">
 		<?php get_template_part( 'template-parts/account/sidebar' ); ?>
 		<?php get_template_part( 'template-parts/account/panels' ); ?>

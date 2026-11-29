@@ -34,7 +34,12 @@
         list.appendChild(li);
       });
       var view = document.createElement('li');
-      view.innerHTML = '<a href="' + allUrl + '"><strong>' + (D.strings.viewAll || 'View all results') + ' &rarr;</strong></a>';
+      var viewLink = document.createElement('a');
+      viewLink.href = allUrl || boxArchive();
+      var viewStrong = document.createElement('strong');
+      viewStrong.textContent = (D.strings.viewAll || 'View all results') + ' \u2192';
+      viewLink.appendChild(viewStrong);
+      view.appendChild(viewLink);
       list.appendChild(view);
       list.hidden = false;
       input.setAttribute('aria-expanded', 'true');

@@ -74,6 +74,12 @@ $consent_label = str_replace( '{privacy_url}', esc_url( $privacy_url ), (string)
 					<input type="hidden" name="page_url" id="pageUrl" value="<?php echo esc_url( home_url( add_query_arg( null, null ) ) ); ?>">
 					<input type="text" class="ohnohoney" name="website" id="hp_website" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
 					<input type="hidden" name="_ts" id="hp_ts" value="">
+					<?php
+					$ds_srv_ts  = time();
+					$ds_srv_sig = hash_hmac( 'sha256', (string) $ds_srv_ts, wp_salt( 'nonce' ) );
+					?>
+					<input type="hidden" name="_ts_srv" value="<?php echo esc_attr( (string) $ds_srv_ts ); ?>">
+					<input type="hidden" name="_ts_sig" value="<?php echo esc_attr( $ds_srv_sig ); ?>">
 
 		<?php
 		$orders_opts = array();

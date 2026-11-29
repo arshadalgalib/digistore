@@ -8,7 +8,7 @@
  * WooCommerce says downloads are permitted for this order.
  *
  * @package DigiStore
- * @version 11.2.0
+ * @version 8.1.0
  *
  * @var WC_Order|false $order
  */
@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 /*
  * WooCommerce's checkout shortcode validates the order key (hash_equals) and
  * passes the result into this template as $order (false when invalid).
- * Fallback below re-checks the key itself if the arg is absent.
+ * Fallback below re-checks the key and user ownership if the arg is absent.
  */
 if ( ! ( isset( $order ) && $order instanceof WC_Order ) ) {
 	$order = false;
@@ -27,14 +27,25 @@ if ( ! ( isset( $order ) && $order instanceof WC_Order ) ) {
 		$order_id  = absint( $wp->query_vars['order-received'] );
 		$order_key = isset( $_GET['key'] ) ? wc_clean( wp_unslash( $_GET['key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$candidate = $order_id ? wc_get_order( $order_id ) : false;
-		if ( $candidate instanceof WC_Order && hash_equals( (string) $candidate->get_order_key(), (string) $order_key ) ) {
-			$order = $candidate;
+		if ( $candidate instanceof WC_Order && '' !== $order_key && hash_equals( (string) $candidate->get_order_key(), (string) $order_key ) ) {
+			$owner_id = (int) $candidate->get_user_id();
+			if ( 0 === $owner_id || $owner_id === get_current_user_id() || current_user_can( 'manage_woocommerce' ) ) {
+				$order = $candidate;
+			}
 		}
 	}
 }
 
 if ( ! $order ) {
 	wc_print_notice( __( 'Invalid order. Please check your email for confirmation or contact support.', 'digistore' ), 'error' );
+	return;
+}
+
+// Guard guest/cross-user PII disclosure on orders owned by a registered user.
+$owner_id        = (int) $order->get_user_id();
+$can_see_details = ( 0 === $owner_id ) || ( $owner_id === get_current_user_id() ) || current_user_can( 'manage_woocommerce' );
+if ( ! $can_see_details ) {
+	wc_print_notice( __( 'Please log in to the account that placed this order to view order details and downloads.', 'digistore' ), 'notice' );
 	return;
 }
 
@@ -102,7 +113,12 @@ if ( $is_failed ) {
 	<div class="success success--<?php echo esc_attr( $tone ); ?>">
 		<div class="success__icon"><i class="fa-solid <?php echo esc_attr( $icon ); ?>"></i></div>
 		<h1><?php echo esc_html( $title ); ?></h1>
-		<p><?php echo esc_html( $sub ); ?> <strong><?php echo esc_html( $email ); ?></strong>.</p>
+		<p>
+			<?php echo esc_html( $sub ); ?>
+			<?php if ( 'ok' === $tone && $email ) : ?>
+				<strong><?php echo esc_html( $email ); ?></strong>.
+			<?php endif; ?>
+		</p>
 
 		<div class="success__id">
 			<?php esc_html_e( 'Order ID:', 'digistore' ); ?> <code id="dsOrderId"><?php echo esc_html( $order->get_order_number() ); ?></code>

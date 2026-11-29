@@ -61,6 +61,7 @@ if ( function_exists( 'wc_print_notices' ) ) {
 			<nav class="pager" data-pager aria-label="<?php esc_attr_e( 'Pagination', 'digistore' ); ?>">
 				<?php echo digistore_shop_pager_html( $query, $state ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</nav>
+			<?php do_action( 'digistore_after_shop_grid' ); ?>
 			<?php do_action( 'woocommerce_after_shop_loop' ); ?>
 		</div>
 	</div>

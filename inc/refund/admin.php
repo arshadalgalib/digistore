@@ -126,7 +126,7 @@ function dsr_admin_to_ticket( $request_id, $staff_id, $note = '' ) {
 		$row['number'],
 		dsr_reason_label( $row['reason'] ),
 		absint( $row['order_id'] ),
-		strip_tags( wc_price( (float) $row['requested_amount'] ) ),
+		dsr_plain_price( (float) $row['requested_amount'] ),
 		$row['description']
 	);
 	if ( '' !== $note ) {
@@ -251,7 +251,7 @@ function dsr_admin_page() {
 								echo $customer ? esc_html( $customer->display_name ) . '<br><small>' . esc_html( $customer->user_email ) . '</small>' : esc_html( sprintf( __( 'User #%d', 'digistore' ), absint( $t['customer_id'] ) ) );
 								?>
 							</td>
-							<td><strong><?php echo wp_kses_post( wc_price( (float) $t['requested_amount'] ) ); ?></strong><br><small><?php echo esc_html( sprintf( __( 'Paid %s', 'digistore' ), strip_tags( wc_price( (float) $t['paid_amount'] ) ) ) ); ?></small></td>
+							<td><strong><?php echo wp_kses_post( wc_price( (float) $t['requested_amount'] ) ); ?></strong><br><small><?php echo esc_html( sprintf( __( 'Paid %s', 'digistore' ), dsr_plain_price( (float) $t['paid_amount'] ) ) ); ?></small></td>
 							<td><span class="dsr-badge dsr-status-<?php echo esc_attr( $t['status'] ); ?>"><?php echo esc_html( $statuses[ $t['status'] ] ?? $t['status'] ); ?></span></td>
 							<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $t['request_date'] ) ); ?><br><a class="button button-small" href="<?php echo esc_url( add_query_arg( 'refund', (int) $t['id'] ) ); ?>"><?php esc_html_e( 'View', 'digistore' ); ?></a></td>
 						</tr>
@@ -314,8 +314,8 @@ function dsr_admin_detail( $r, $statuses, $nonce ) {
 		<table class="widefat striped dsr-kv">
 			<tbody>
 				<tr><th><?php esc_html_e( 'Customer', 'digistore' ); ?></th><td><?php echo $customer ? esc_html( $customer->display_name . ' (' . $customer->user_email . ')' ) : esc_html( '#' . $r['customer_id'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Order', 'digistore' ); ?></th><td><?php if ( $order ) : ?><a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>"><?php echo esc_html( '#' . $order->get_order_number() . ' — ' . strip_tags( $order->get_formatted_order_total() ) ); ?></a><?php else : ?><?php echo esc_html( '#' . $r['order_id'] ); ?><?php endif; ?></td></tr>
-				<tr><th><?php esc_html_e( 'Product', 'digistore' ); ?></th><td><?php echo esc_html( $item ? $item->get_name() : sprintf( __( 'Product #%d', 'digistore' ), absint( $r['product_id'] ) ) ); ?> <?php if ( (int) $r['variation_id'] ) : ?><small>(<?php echo esc_html( sprintf( __( 'Variation #%d', 'digistore' ), absint( $r['variation_id'] ) ) ); ?>)</small><?php endif; ?><br><small><?php echo esc_html( sprintf( __( 'Qty %d · Paid %s', 'digistore' ), absint( $r['quantity'] ), strip_tags( wc_price( (float) $r['paid_amount'] ) ) ) ); ?></small></td></tr>
+				<tr><th><?php esc_html_e( 'Order', 'digistore' ); ?></th><td><?php if ( $order ) : ?><a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>"><?php echo esc_html( '#' . $order->get_order_number() . ' — ' . html_entity_decode( wp_strip_all_tags( (string) $order->get_formatted_order_total() ), ENT_QUOTES, 'UTF-8' ) ); ?></a><?php else : ?><?php echo esc_html( '#' . $r['order_id'] ); ?><?php endif; ?></td></tr>
+				<tr><th><?php esc_html_e( 'Product', 'digistore' ); ?></th><td><?php echo esc_html( $item ? $item->get_name() : sprintf( __( 'Product #%d', 'digistore' ), absint( $r['product_id'] ) ) ); ?> <?php if ( (int) $r['variation_id'] ) : ?><small>(<?php echo esc_html( sprintf( __( 'Variation #%d', 'digistore' ), absint( $r['variation_id'] ) ) ); ?>)</small><?php endif; ?><br><small><?php echo esc_html( sprintf( __( 'Qty %d · Paid %s', 'digistore' ), absint( $r['quantity'] ), dsr_plain_price( (float) $r['paid_amount'] ) ) ); ?></small></td></tr>
 				<tr><th><?php esc_html_e( 'Requested', 'digistore' ); ?></th><td><strong><?php echo wp_kses_post( wc_price( (float) $r['requested_amount'] ) ); ?></strong> <?php if ( (int) $r['is_partial'] ) : ?><small>(<?php esc_html_e( 'partial', 'digistore' ); ?>)</small><?php endif; ?></td></tr>
 				<tr><th><?php esc_html_e( 'Approved', 'digistore' ); ?></th><td><?php echo wp_kses_post( wc_price( (float) $r['approved_amount'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Refunded', 'digistore' ); ?></th><td><?php echo wp_kses_post( wc_price( (float) $r['refunded_amount'] ) ); ?><?php if ( (int) $r['wc_refund_id'] ) : ?> <small>(<?php echo esc_html( sprintf( __( 'WC refund #%d', 'digistore' ), absint( $r['wc_refund_id'] ) ) ); ?>)</small><?php endif; ?></td></tr>
@@ -352,7 +352,7 @@ function dsr_admin_detail( $r, $statuses, $nonce ) {
 			<h3><?php esc_html_e( 'Other requests by this customer', 'digistore' ); ?></h3>
 			<ul class="dsr-atts">
 			<?php foreach ( $others as $o ) : ?>
-				<li><a href="<?php echo esc_url( add_query_arg( 'refund', absint( $o['id'] ) ) ); ?>"><strong><?php echo esc_html( $o['number'] ); ?></strong></a> — <?php echo esc_html( dsr_status_label( $o['status'] ) ); ?> · <?php echo esc_html( strip_tags( wc_price( (float) $o['requested_amount'] ) ) ); ?></li>
+				<li><a href="<?php echo esc_url( add_query_arg( 'refund', absint( $o['id'] ) ) ); ?>"><strong><?php echo esc_html( $o['number'] ); ?></strong></a> — <?php echo esc_html( dsr_status_label( $o['status'] ) ); ?> · <?php echo esc_html( dsr_plain_price( (float) $o['requested_amount'] ) ); ?></li>
 			<?php endforeach; ?>
 			</ul>
 		<?php endif; ?>
@@ -377,7 +377,7 @@ function dsr_admin_detail( $r, $statuses, $nonce ) {
 				<input type="hidden" name="refund_id" value="<?php echo esc_attr( $id ); ?>">
 				<?php wp_nonce_field( DSR_NONCE ); ?>
 				<?php wp_nonce_field( DSR_NONCE . '_process_' . $id, '_wpnonce_process' ); ?>
-				<button type="submit" class="button button-primary" data-confirm="<?php echo esc_attr( sprintf( __( 'Process a %s WooCommerce refund now? This moves real money.', 'digistore' ), strip_tags( wc_price( (float) $r['approved_amount'] ) ) ) ); ?>"><?php echo esc_html( sprintf( __( 'Process WooCommerce Refund (%s)', 'digistore' ), strip_tags( wc_price( (float) $r['approved_amount'] ) ) ) ); ?></button>
+				<button type="submit" class="button button-primary" data-confirm="<?php echo esc_attr( sprintf( __( 'Process a %s WooCommerce refund now? This moves real money.', 'digistore' ), dsr_plain_price( (float) $r['approved_amount'] ) ) ); ?>"><?php echo esc_html( sprintf( __( 'Process WooCommerce Refund (%s)', 'digistore' ), dsr_plain_price( (float) $r['approved_amount'] ) ) ); ?></button>
 			</form>
 			<?php endif; ?>
 
@@ -435,7 +435,7 @@ function dsr_admin_detail( $r, $statuses, $nonce ) {
 				<tr>
 					<td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ev['created_at'] ) ); ?></td>
 					<td><?php echo $actor ? esc_html( $actor->display_name . ' (' . $ev['actor_role'] . ')' ) : esc_html( $ev['actor_role'] ); ?></td>
-					<td><?php echo esc_html( dsr_audit_label( $ev['action'] ) ); ?><?php if ( $ev['old_status'] !== $ev['new_status'] && '' !== $ev['new_status'] ) : ?><br><small><?php echo esc_html( $ev['old_status'] . ' → ' . $ev['new_status'] ); ?></small><?php endif; ?><?php if ( (float) $ev['amount'] > 0 ) : ?><br><small><?php echo esc_html( strip_tags( wc_price( (float) $ev['amount'] ) ) ); ?></small><?php endif; ?></td>
+					<td><?php echo esc_html( dsr_audit_label( $ev['action'] ) ); ?><?php if ( $ev['old_status'] !== $ev['new_status'] && '' !== $ev['new_status'] ) : ?><br><small><?php echo esc_html( $ev['old_status'] . ' → ' . $ev['new_status'] ); ?></small><?php endif; ?><?php if ( (float) $ev['amount'] > 0 ) : ?><br><small><?php echo esc_html( dsr_plain_price( (float) $ev['amount'] ) ); ?></small><?php endif; ?></td>
 					<td><?php echo 'internal_note' === $ev['action'] ? esc_html( $ev['note'] ) : esc_html( wp_trim_words( (string) $ev['note'], 30 ) ); ?></td>
 				</tr>
 			<?php endforeach; ?>

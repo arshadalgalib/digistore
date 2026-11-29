@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define theme constants
-define( 'DIGISTORE_VERSION', '1.8.4' );
+define( 'DIGISTORE_VERSION', '1.8.5' );
 define( 'DIGISTORE_DIR', get_template_directory() );
 define( 'DIGISTORE_URI', get_template_directory_uri() );
 

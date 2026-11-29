@@ -231,6 +231,7 @@ function dsp_admin_page() {
                                 </select>
                                 <button type="button" class="button dsp-canned-insert"><?php esc_html_e('Insert', 'digistore'); ?></button>
                             </div>
+                            <?php do_action('dsp_agent_reply_toolbar', $ticket); ?>
                             <textarea name="message" rows="4" placeholder="<?php esc_attr_e('Write your reply...', 'digistore'); ?>" required></textarea>
 
                             <div class="dsp-file-row">

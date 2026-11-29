@@ -111,10 +111,15 @@ function digistore_schema_markup() {
 add_action( 'wp_head', 'digistore_schema_markup', 20 );
 
 /**
- * Product reviews: add the WooCommerce star-rating field to the theme's
- * comment form so ratings actually save (syncs distribution + average).
+ * Product reviews: add the WooCommerce star-rating field only when the
+ * theme's fallback comments.php renders the form (WooCommerce's own
+ * single-product-reviews.php already outputs #rating; never duplicate it).
  */
 function digistore_product_review_rating_field() {
+	static $printed = false;
+	if ( $printed || empty( $GLOBALS['digistore_comments_tpl'] ) ) {
+		return;
+	}
 	if ( ! function_exists( 'wc_get_product' ) || 'product' !== get_post_type() ) {
 		return;
 	}
@@ -122,6 +127,7 @@ function digistore_product_review_rating_field() {
 	if ( ! $product || ! comments_open() ) {
 		return;
 	}
+	$printed = true;
 	if ( 'yes' === get_option( 'woocommerce_review_rating_required' ) ) {
 		echo '<p class="comment-form-rating"><label for="rating" id="comment-form-rating-label">' . esc_html__( 'Your rating', 'digistore' ) . ' <span class="required">*</span></label><select name="rating" id="rating" required><option value="">' . esc_html__( 'Rate&hellip;', 'digistore' ) . '</option><option value="5">' . esc_html__( 'Perfect', 'digistore' ) . '</option><option value="4">' . esc_html__( 'Good', 'digistore' ) . '</option><option value="3">' . esc_html__( 'Average', 'digistore' ) . '</option><option value="2">' . esc_html__( 'Not that bad', 'digistore' ) . '</option><option value="1">' . esc_html__( 'Very poor', 'digistore' ) . '</option></select></p>';
 	} else {

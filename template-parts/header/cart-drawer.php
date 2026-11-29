@@ -32,8 +32,8 @@ if ( '' === get_theme_mod( 'digistore_prod_btn_url', '' ) ) {
 }
 
 $wc_active = function_exists( 'WC' ) && WC()->cart;
-$wc_count = 0;
-$wc_total = '৳0';
+$wc_count  = 0;
+$wc_total  = function_exists( 'digistore_format_price' ) ? digistore_format_price( 0 ) : '$0';
 if ( $wc_active ) {
 	$wc_count = WC()->cart->get_cart_contents_count();
 	$wc_total = WC()->cart->get_cart_total();
@@ -68,7 +68,7 @@ if ( $wc_active ) {
 	<div class="drawer__ft">
 		<div class="subtotal">
 			<span><?php esc_html_e( 'Subtotal', 'digistore' ); ?></span>
-			<strong id="cartTotal"><?php echo $wc_active ? wp_kses_post( $wc_total ) : '৳0'; ?></strong>
+			<strong id="cartTotal"><?php echo wp_kses_post( $wc_total ); ?></strong>
 		</div>
 		<?php if ( $note ) : ?>
 		<p style="font-size:.78rem;color:var(--text-3);margin-bottom:14px">

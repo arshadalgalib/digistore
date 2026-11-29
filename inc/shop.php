@@ -66,13 +66,13 @@ function digistore_shop_parse_state( $raw = null ) {
 	if ( isset( $raw['product_cat'] ) ) {
 		$cats = array_merge( $cats, $list( $raw['product_cat'] ) );
 	}
-	if ( is_product_category() && ! isset( $raw['cat'] ) ) {
+	if ( function_exists( 'is_product_category' ) && is_product_category() && ! isset( $raw['cat'] ) ) {
 		$qo = get_queried_object();
 		if ( $qo && ! empty( $qo->slug ) ) {
 			$cats = array( $qo->slug );
 		}
 	}
-	if ( is_product_tag() && empty( $raw['tag'] ) && empty( $raw['tags'] ) ) {
+	if ( function_exists( 'is_product_tag' ) && is_product_tag() && empty( $raw['tag'] ) && empty( $raw['tags'] ) ) {
 		$qo = get_queried_object();
 		if ( $qo && ! empty( $qo->slug ) ) {
 			$raw['tags'] = $qo->slug;
@@ -80,12 +80,14 @@ function digistore_shop_parse_state( $raw = null ) {
 	}
 
 	$attrs = array();
-	foreach ( wc_get_attribute_taxonomies() as $tax_obj ) {
-		$tax = wc_attribute_taxonomy_name( $tax_obj->attribute_name );
-		if ( isset( $raw[ $tax ] ) ) {
-			$terms = $list( $raw[ $tax ] );
-			if ( $terms ) {
-				$attrs[ $tax ] = $terms;
+	if ( function_exists( 'wc_get_attribute_taxonomies' ) && function_exists( 'wc_attribute_taxonomy_name' ) ) {
+		foreach ( wc_get_attribute_taxonomies() as $tax_obj ) {
+			$tax = wc_attribute_taxonomy_name( $tax_obj->attribute_name );
+			if ( isset( $raw[ $tax ] ) ) {
+				$terms = $list( $raw[ $tax ] );
+				if ( $terms ) {
+					$attrs[ $tax ] = $terms;
+				}
 			}
 		}
 	}
@@ -150,11 +152,12 @@ function digistore_shop_price_bounds() {
 }
 
 /**
- * Invalidate cached catalog price bounds whenever a product changes.
+ * Invalidate cached catalog price bounds & hero stats whenever a product changes.
  */
 function digistore_shop_clear_price_bounds( $post_id ) {
 	if ( 'product' === get_post_type( $post_id ) || 'product_variation' === get_post_type( $post_id ) ) {
 		delete_transient( 'digistore_shop_price_bounds' );
+		delete_transient( 'digistore_shop_hero_stats' );
 	}
 }
 add_action( 'save_post_product', 'digistore_shop_clear_price_bounds' );
@@ -213,7 +216,7 @@ function digistore_shop_query_args( $state, $perpage_default = 12 ) {
 			'key'     => '_wc_average_rating',
 			'value'   => $min_rating,
 			'compare' => '>=',
-			'type'    => 'DECIMAL',
+			'type'    => 'DECIMAL(12,2)',
 		);
 	}
 	if ( 'instock' === $state['stock'] || 'outofstock' === $state['stock'] ) {
@@ -253,7 +256,7 @@ function digistore_shop_query_args( $state, $perpage_default = 12 ) {
 			'key'     => '_price',
 			'value'   => array( $min, $max ),
 			'compare' => 'BETWEEN',
-			'type'    => 'DECIMAL',
+			'type'    => 'DECIMAL(12,2)',
 		);
 	}
 
@@ -262,8 +265,8 @@ function digistore_shop_query_args( $state, $perpage_default = 12 ) {
 	 * selected. It must never replace the keyword search, so it is applied
 	 * through post__in while the search clause is left intact.
 	 */
-	if ( $state['sale'] ) {
-		$on_sale_ids = array_map( 'absint', (array) wc_get_product_ids_on_sale() );
+	if ( ( $state['sale'] || 'sale' === $state['orderby'] ) && function_exists( 'wc_get_product_ids_on_sale' ) ) {
+		$on_sale_ids      = array_map( 'absint', (array) wc_get_product_ids_on_sale() );
 		$args['post__in'] = $on_sale_ids ? $on_sale_ids : array( 0 );
 	}
 
@@ -405,6 +408,13 @@ function digistore_shop_retire_default_loop_header() {
 add_action( 'wp', 'digistore_shop_retire_default_loop_header', 20 );
 
 /**
+ * Ensure DISTINCT rows when querying multi-row _price postmeta on variable products.
+ */
+function digistore_shop_distinct( $distinct ) {
+	return 'DISTINCT';
+}
+
+/**
  * Run the shop query and return WP_Query (applies WC loop props for hooks compat).
  */
 function digistore_shop_query( $state, $perpage_default = 12 ) {
@@ -414,11 +424,18 @@ function digistore_shop_query( $state, $perpage_default = 12 ) {
 	if ( $has_sku ) {
 		add_filter( 'posts_search', 'digistore_shop_search_with_sku', 10, 2 );
 	}
+	$needs_distinct = ( null !== $state['min'] || null !== $state['max'] || in_array( $state['orderby'], array( 'price-asc', 'price-desc' ), true ) );
+	if ( $needs_distinct ) {
+		add_filter( 'posts_distinct', 'digistore_shop_distinct', 10 );
+	}
 
 	$q = new WP_Query( $args );
 
 	if ( $has_sku ) {
 		remove_filter( 'posts_search', 'digistore_shop_search_with_sku', 10 );
+	}
+	if ( $needs_distinct ) {
+		remove_filter( 'posts_distinct', 'digistore_shop_distinct', 10 );
 	}
 
 	if ( function_exists( 'wc_setup_loop' ) ) {
@@ -504,6 +521,9 @@ function digistore_shop_filter_groups() {
  */
 function digistore_shop_attr_filters() {
 	$out = array();
+	if ( ! function_exists( 'wc_get_attribute_taxonomies' ) || ! function_exists( 'wc_attribute_taxonomy_name' ) ) {
+		return $out;
+	}
 	foreach ( wc_get_attribute_taxonomies() as $tax_obj ) {
 		$tax = wc_attribute_taxonomy_name( $tax_obj->attribute_name );
 		if ( ! taxonomy_exists( $tax ) ) {

@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'DIGISTORE_CONTACT_DB_OPTION', 'digistore_contact_db_version' );
-define( 'DIGISTORE_CONTACT_DB_VERSION', '1.0.0' );
+define( 'DIGISTORE_CONTACT_DB_VERSION', '1.0.1' );
 
 function digistore_contact_table() {
 	global $wpdb;
@@ -50,7 +50,7 @@ function digistore_contact_install_schema() {
 		replied_at datetime NULL,
 		PRIMARY KEY  (id),
 		UNIQUE KEY reference (reference),
-		UNIQUE KEY submission_key (submission_key),
+		KEY submission_key (submission_key),
 		KEY email (email),
 		KEY subject_key (subject_key),
 		KEY status (status),
@@ -61,6 +61,11 @@ function digistore_contact_install_schema() {
 
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 	dbDelta( $sql );
+	// Upgrade 1.0.0 → 1.0.1: drop legacy UNIQUE constraint on submission_key so identical repeat inquiries after 10 minutes do not fail with MySQL 1062.
+	$idx = $wpdb->get_row( "SHOW INDEX FROM {$table} WHERE Key_name = 'submission_key' AND Non_unique = 0" );
+	if ( $idx ) {
+		$wpdb->query( "ALTER TABLE {$table} DROP INDEX submission_key, ADD KEY submission_key (submission_key)" );
+	}
 	update_option( DIGISTORE_CONTACT_DB_OPTION, DIGISTORE_CONTACT_DB_VERSION );
 }
 
@@ -154,7 +159,30 @@ function digistore_contact_store( $data ) {
 	$inserted = $wpdb->insert(
 		digistore_contact_table(),
 		$row,
-		array( '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
+		array(
+			'%s', // reference
+			'%s', // submission_key
+			'%d', // user_id
+			'%s', // first_name
+			'%s', // last_name
+			'%s', // email
+			'%s', // phone
+			'%s', // subject_key
+			'%s', // subject_label
+			'%s', // message
+			'%d', // order_id
+			'%s', // order_ref
+			'%d', // product_id
+			'%s', // page_url
+			'%d', // ticket_id
+			'%s', // status
+			'%s', // mail_status
+			'%s', // admin_notes
+			'%d', // consent
+			'%s', // consent_at
+			'%s', // created_at
+			'%s', // updated_at
+		)
 	);
 	if ( false === $inserted ) {
 		error_log( 'DigiStore: contact submission database insert failed: ' . $wpdb->last_error );

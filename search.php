@@ -17,12 +17,12 @@ digistore_breadcrumbs();
 <div class="wrap" style="padding-top:24px;padding-bottom:80px">
 	<div class="sec-head rv" style="text-align:left;margin-bottom:40px">
 		<span class="eyebrow"><i class="fa-solid fa-magnifying-glass"></i> <?php esc_html_e( 'Search Results', 'digistore' ); ?></span>
-		<h2>
+		<h1>
 			<?php
 			/* translators: %s: search query. */
 			printf( esc_html__( 'Results for: %s', 'digistore' ), '<span class="grad">' . esc_html( get_search_query() ) . '</span>' );
 			?>
-		</h2>
+		</h1>
 	</div>
 
 	<?php if ( have_posts() ) : ?>

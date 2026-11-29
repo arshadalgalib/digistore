@@ -138,12 +138,10 @@ function dkb_render_dashboard() {
 	}
 	// Top viewed.
 	$top = get_posts( array( 'post_type' => DKB_CPT, 'posts_per_page' => 8, 'post_status' => 'publish', 'meta_key' => '_dkb_views', 'orderby' => 'meta_value_num', 'order' => 'DESC' ) );
-	// Lowest helpful rate (min 3 votes).
-	$low = $wpdb->get_results( "SELECT post_id, CAST(meta_value AS UNSIGNED) AS yes FROM {$wpdb->postmeta} WHERE meta_key='_dkb_helpful_yes' ORDER BY yes ASC LIMIT 20", ARRAY_A );
-	// Recent searches.
+	// Recent searches (MySQL 8 ONLY_FULL_GROUP_BY safe).
 	$searches = array();
-	if ( $wpdb->get_var( "SHOW TABLES LIKE '{$t['search']}'" ) === $t['search'] ) {
-		$searches = $wpdb->get_results( "SELECT query, hits, created_at, COUNT(*) AS n FROM {$t['search']} GROUP BY query ORDER BY MAX(created_at) DESC LIMIT 20", ARRAY_A );
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t['search'] ) ) === $t['search'] ) {
+		$searches = $wpdb->get_results( "SELECT query, MAX(hits) AS hits, MAX(created_at) AS created_at, COUNT(*) AS n FROM {$t['search']} GROUP BY query ORDER BY MAX(created_at) DESC LIMIT 20", ARRAY_A );
 	}
 	// Outdated / review.
 	$stale = get_posts( array( 'post_type' => DKB_CPT, 'posts_per_page' => 20, 'post_status' => 'publish', 'meta_query' => array( array( 'key' => '_dkb_freshness', 'value' => array( 'review', 'outdated' ), 'compare' => 'IN' ) ) ) );

@@ -62,13 +62,19 @@ function dkb_search_articles( $keyword, $args = array() ) {
 	// Also match product names: find products by keyword, include their docs.
 	$product_ids = dkb_find_products_by_keyword( $keyword );
 	if ( $product_ids ) {
-		// Run a second query for product-bound docs and merge.
+		// _dkb_products stores a serialized array of stringified product IDs, so use OR LIKE clauses.
+		$prod_meta = array( 'relation' => 'OR' );
+		foreach ( $product_ids as $mpid ) {
+			$prod_meta[] = array(
+				'key'     => '_dkb_products',
+				'value'   => '"' . absint( $mpid ) . '"',
+				'compare' => 'LIKE',
+			);
+		}
 		$pq = new WP_Query( dkb_base_args( array(
 			'posts_per_page' => (int) $args['limit'],
 			'no_found_rows'  => true,
-			'meta_query'     => array( array(
-				'key' => '_dkb_products', 'value' => array_map( 'absint', $product_ids ), 'compare' => 'IN',
-			) ),
+			'meta_query'     => $prod_meta,
 		) ) );
 	} else {
 		$pq = null;
@@ -240,10 +246,15 @@ function dkb_toc( $content ) {
 	foreach ( $m as $match ) {
 		$i++;
 		$text = wp_strip_all_tags( $match[3] );
-		$id   = 'dkb-sec-' . $i . '-' . sanitize_title( mb_substr( $text, 0, 40 ) );
+		$attrs = $match[2];
+		if ( preg_match( '/\bid=["\']([^"\']+)["\']/i', $attrs, $existing_id ) ) {
+			$id = $existing_id[1];
+		} else {
+			$id = 'dkb-sec-' . $i . '-' . sanitize_title( mb_substr( $text, 0, 40 ) );
+			$replace = sprintf( '<h%d%s id="%s">%s</h%d>', (int) $match[1], $attrs, esc_attr( $id ), $match[3], (int) $match[1] );
+			$content = preg_replace( '/' . preg_quote( $match[0], '/' ) . '/', $replace, $content, 1 );
+		}
 		$flat[] = array( 'level' => (int) $match[1], 'id' => $id, 'text' => $text );
-		$replace = sprintf( '<h%d%s id="%s">%s</h%d>', (int) $match[1], $match[2], esc_attr( $id ), $match[3], (int) $match[1] );
-		$content = preg_replace( '/' . preg_quote( $match[0], '/' ) . '/', $replace, $content, 1 );
 	}
 	// Tree: H3s nest under their parent H2. No H2 at all → flat H3 list.
 	$tree = array();
@@ -452,44 +463,65 @@ function dkb_enhance_content( $html ) {
 }
 
 /**
- * Docs sidebar navigation (cached): top categories → child groups → articles.
+ * Docs sidebar navigation (cached raw tree, filtered per-user with dkb_can_view to prevent cache poisoning).
  */
 function dkb_side_nav() {
-	$nav = get_transient( 'dkb_side_nav' );
-	if ( false !== $nav ) {
-		return $nav;
-	}
-	$nav    = array();
-	$tree   = dkb_category_tree();
-	$counts = dkb_article_counts();
-	foreach ( $tree as $node ) {
-		$t = $node['term'];
-		$entry = array(
-			'id'       => (int) $t->term_id,
-			'name'     => $t->name,
-			'slug'     => $t->slug,
-			'icon'     => dkb_term_icon( $t ),
-			'count'    => isset( $counts[ (int) $t->term_id ] ) ? $counts[ (int) $t->term_id ] : 0,
-			'articles' => dkb_nav_articles( (int) $t->term_id ),
-			'children' => array(),
-		);
-		foreach ( $node['children'] as $child ) {
-			$ct = $child['term'];
-			$entry['children'][] = array(
-				'id'       => (int) $ct->term_id,
-				'name'     => $ct->name,
-				'slug'     => $ct->slug,
-				'count'    => isset( $counts[ (int) $ct->term_id ] ) ? $counts[ (int) $ct->term_id ] : 0,
-				'articles' => dkb_nav_articles( (int) $ct->term_id ),
+	$raw = get_transient( 'dkb_side_nav_raw' );
+	if ( false === $raw ) {
+		$raw    = array();
+		$tree   = dkb_category_tree();
+		$counts = dkb_article_counts();
+		foreach ( $tree as $node ) {
+			$t = $node['term'];
+			$entry = array(
+				'id'       => (int) $t->term_id,
+				'name'     => $t->name,
+				'slug'     => $t->slug,
+				'icon'     => dkb_term_icon( $t ),
+				'count'    => isset( $counts[ (int) $t->term_id ] ) ? $counts[ (int) $t->term_id ] : 0,
+				'articles' => dkb_nav_articles_raw( (int) $t->term_id ),
+				'children' => array(),
 			);
+			foreach ( $node['children'] as $child ) {
+				$ct = $child['term'];
+				$entry['children'][] = array(
+					'id'       => (int) $ct->term_id,
+					'name'     => $ct->name,
+					'slug'     => $ct->slug,
+					'count'    => isset( $counts[ (int) $ct->term_id ] ) ? $counts[ (int) $ct->term_id ] : 0,
+					'articles' => dkb_nav_articles_raw( (int) $ct->term_id ),
+				);
+			}
+			$raw[] = $entry;
+		}
+		set_transient( 'dkb_side_nav_raw', $raw, HOUR_IN_SECONDS );
+	}
+
+	$filter_articles = function( $articles ) {
+		$visible = array();
+		foreach ( (array) $articles as $art ) {
+			if ( ! empty( $art['id'] ) && dkb_can_view( (int) $art['id'] ) ) {
+				$visible[] = $art;
+			}
+		}
+		return $visible;
+	};
+
+	$nav = array();
+	foreach ( (array) $raw as $entry ) {
+		$entry['articles'] = $filter_articles( $entry['articles'] ?? array() );
+		if ( ! empty( $entry['children'] ) ) {
+			foreach ( $entry['children'] as &$child ) {
+				$child['articles'] = $filter_articles( $child['articles'] ?? array() );
+			}
+			unset( $child );
 		}
 		$nav[] = $entry;
 	}
-	set_transient( 'dkb_side_nav', $nav, HOUR_IN_SECONDS );
 	return $nav;
 }
 
-function dkb_nav_articles( $term_id, $limit = 6 ) {
+function dkb_nav_articles_raw( $term_id, $limit = 12 ) {
 	$q = new WP_Query( dkb_base_args( array(
 		'posts_per_page' => absint( $limit ),
 		'no_found_rows'  => true,
@@ -501,10 +533,20 @@ function dkb_nav_articles( $term_id, $limit = 6 ) {
 	) ) );
 	$out = array();
 	foreach ( $q->posts as $p ) {
-		if ( ! dkb_can_view( $p->ID ) ) {
-			continue;
-		}
 		$out[] = array( 'id' => (int) $p->ID, 'title' => get_the_title( $p ), 'url' => get_permalink( $p ) );
+	}
+	return $out;
+}
+
+function dkb_nav_articles( $term_id, $limit = 6 ) {
+	$out = array();
+	foreach ( dkb_nav_articles_raw( $term_id, max( 12, absint( $limit ) * 2 ) ) as $item ) {
+		if ( dkb_can_view( $item['id'] ) ) {
+			$out[] = $item;
+			if ( count( $out ) >= absint( $limit ) ) {
+				break;
+			}
+		}
 	}
 	return $out;
 }
@@ -567,7 +609,7 @@ function dkb_log_search( $query, $hits ) {
 		'query'      => $query,
 		'hits'       => absint( $hits ),
 		'user_id'    => get_current_user_id(),
-		'created_at' => current_time( 'mysql' ),
+		'created_at' => current_time( 'mysql', true ),
 	), array( '%s', '%d', '%d', '%s' ) );
 	// Cap table.
 	$wpdb->query( "DELETE FROM {$t['search']} WHERE id NOT IN (SELECT id FROM (SELECT id FROM {$t['search']} ORDER BY id DESC LIMIT 5000) x)" );

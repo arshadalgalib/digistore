@@ -143,6 +143,11 @@
       btn.disabled = true;
       post('digistore_password', data).then(res => {
         btn.disabled = false;
+        if (res?.success) {
+          if (res.data?.nonce) acc.nonce = res.data.nonce;
+          if (res.data?.main_nonce && window.digistoreData) window.digistoreData.nonce = res.data.main_nonce;
+          pwdForm.reset();
+        }
         toast(res?.success ? (res.data.message || 'Saved') : (res?.data?.message || 'Save failed'), res?.success ? 'fa-circle-check' : 'fa-circle-exclamation');
       }).catch(() => { btn.disabled = false; });
     });
@@ -166,60 +171,133 @@
   document.addEventListener('click', (e) => {
     const rv = e.target.closest('[data-revoke]');
     if (!rv) return;
-    post('digistore_sessions', { token: rv.dataset.revoke }).then(res => {
-      if (res?.success) { toast(res.data.message); rv.closest('div').remove(); }
+    const tok = rv.dataset.revoke;
+    post('digistore_sessions', { token: tok }).then(res => {
+      if (res?.success) {
+        toast(res.data.message);
+        if (tok === 'all') {
+          $$('#accSessions .acc-session-row[data-current="0"]').forEach(row => row.remove());
+          rv.remove();
+        } else {
+          rv.closest('.acc-session-row')?.remove();
+        }
+      } else {
+        toast(res?.data?.message || 'Could not revoke session', 'fa-circle-exclamation');
+      }
     });
   });
 
-  /* 2FA (reference UX — static until backend exists) */
+  /* 2FA (coming soon notice) */
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-2fa]')) {
       e.preventDefault();
       toast('Two-factor authentication coming soon', 'fa-shield-halved');
     }
-    const inv = e.target.closest('.otable .btn');
-    if (inv && /invoice|details/i.test(inv.textContent || '')) {
-      toast('Invoice PDF downloaded', 'fa-file-arrow-down');
-    }
   });
 
-  /* Delete account (double confirm) */
-  $('#accDelete')?.addEventListener('click', () => {
-    if (!confirm('Permanently delete your account and all data? This cannot be undone.')) return;
-    const word = prompt('Type DELETE to confirm:');
-    if (word !== 'DELETE') return;
-    const password = prompt('Enter your current password to permanently delete the account:');
-    if (!password) return;
-    post('digistore_delete_account', { confirm: 'DELETE', password }).then(res => {
-      if (res?.success) location.href = res.data.redirect || '/';
-      else toast(res?.data?.message || 'Could not delete account', 'fa-circle-exclamation');
+  /* Delete account (masked password inline form — never uses plaintext window.prompt) */
+  const delBtn = $('#accDelete');
+  const delPanel = $('#accDeletePanel');
+  const delCancel = $('#accDeleteCancel');
+  if (delBtn && delPanel) {
+    delBtn.addEventListener('click', () => {
+      const opening = delPanel.hidden;
+      delPanel.hidden = !opening;
+      delBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) $('#accDeleteWord')?.focus();
     });
-  });
+    delCancel?.addEventListener('click', () => {
+      delPanel.hidden = true;
+      delPanel.reset();
+      delBtn.setAttribute('aria-expanded', 'false');
+    });
+    delPanel.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const word = ($('#accDeleteWord')?.value || '').trim();
+      const password = $('#accDeletePass')?.value || '';
+      if (word !== 'DELETE') {
+        toast('Please type DELETE in all caps to confirm.', 'fa-circle-exclamation');
+        return;
+      }
+      if (!password) {
+        toast('Please enter your current password.', 'fa-circle-exclamation');
+        return;
+      }
+      const btn = delPanel.querySelector('[type="submit"]');
+      if (btn) btn.disabled = true;
+      post('digistore_delete_account', { confirm: 'DELETE', password }).then(res => {
+        if (btn) btn.disabled = false;
+        if (res?.success) location.href = res.data.redirect || '/';
+        else toast(res?.data?.message || 'Could not delete account', 'fa-circle-exclamation');
+      }).catch(() => { if (btn) btn.disabled = false; });
+    });
+  }
 
-  /* Avatar upload via media library */
+  /* Avatar upload: direct file upload for all customers (falls back cleanly when wp.media is absent) */
+  function setAvatarPreview(url) {
+    const prev = $('#accAvatarPrev');
+    if (!prev || !url) return;
+    const preview = document.createElement('img');
+    preview.src = url;
+    preview.width = 80;
+    preview.height = 80;
+    preview.style.borderRadius = '50%';
+    preview.style.objectFit = 'cover';
+    preview.alt = '';
+    prev.replaceChildren(preview);
+  }
+  const avatarFile = $('#accAvatarFile');
   let frame = null;
   $('#accAvatarBtn')?.addEventListener('click', (e) => {
     e.preventDefault();
-    if (typeof wp === 'undefined' || !wp.media) { toast('Media library unavailable', 'fa-circle-exclamation'); return; }
-    if (frame) { frame.open(); return; }
-    frame = wp.media({ title: 'Choose profile photo', multiple: false, library: { type: 'image', author: parseInt(acc.userId || '0', 10) } });
-    frame.on('select', () => {
-      const att = frame.state().get('selection').first().toJSON();
-      post('digistore_avatar', { attachment_id: att.id }).then(res => {
-        if (res?.success && res.data.url) {
-          const preview = document.createElement('img');
-          preview.src = res.data.url;
-          preview.width = 80;
-          preview.height = 80;
-          preview.style.borderRadius = '50%';
-          preview.style.objectFit = 'cover';
-          preview.alt = '';
-          $('#accAvatarPrev').replaceChildren(preview);
-          toast('Profile photo updated');
-        }
+    if (typeof wp !== 'undefined' && wp.media) {
+      if (frame) { frame.open(); return; }
+      frame = wp.media({ title: 'Choose profile photo', multiple: false, library: { type: 'image', author: parseInt(acc.userId || '0', 10) } });
+      frame.on('select', () => {
+        const att = frame.state().get('selection').first().toJSON();
+        post('digistore_avatar', { attachment_id: att.id }).then(res => {
+          if (res?.success && res.data.url) {
+            setAvatarPreview(res.data.url);
+            toast('Profile photo updated');
+          }
+        });
       });
-    });
-    frame.open();
+      frame.open();
+      return;
+    }
+    if (avatarFile) {
+      avatarFile.click();
+    } else {
+      toast('Photo upload unavailable', 'fa-circle-exclamation');
+    }
+  });
+  avatarFile?.addEventListener('change', () => {
+    const file = avatarFile.files && avatarFile.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast('Image must be 2 MB or smaller.', 'fa-circle-exclamation');
+      avatarFile.value = '';
+      return;
+    }
+    const fd = new FormData();
+    fd.append('action', 'digistore_avatar');
+    fd.append('nonce', acc.nonce || '');
+    fd.append('avatar_file', file);
+    fetch(ajax, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(res => {
+        avatarFile.value = '';
+        if (res?.success && res.data.url) {
+          setAvatarPreview(res.data.url);
+          toast('Profile photo updated');
+        } else {
+          toast(res?.data?.message || 'Upload failed', 'fa-circle-exclamation');
+        }
+      })
+      .catch(() => {
+        avatarFile.value = '';
+        toast('Upload failed', 'fa-circle-exclamation');
+      });
   });
   $('#accAvatarClear')?.addEventListener('click', () => {
     post('digistore_avatar', { attachment_id: 0 }).then(() => location.reload());

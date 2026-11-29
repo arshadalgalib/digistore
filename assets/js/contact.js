@@ -362,12 +362,8 @@
 	function renderSuccess(data) {
 		var card = $('#formcard');
 		if (!card) { return; }
-		var html = fill(data.html || '', {
-			name: data.name || '',
-			ref: data.ref || '',
-			email: data.email || ''
-		});
-		card.innerHTML = html;
+		// Server already escapes and substitutes tokens in data.html; never re-interpolate raw fields into innerHTML.
+		card.innerHTML = data.html || '';
 		card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 	}
 

@@ -21,8 +21,8 @@ function digistore_refund_render() {
 }
 add_action( 'digistore_refund_render', 'digistore_refund_render' );
 
-/* WooCommerce order actions (customer view-order page) */
-add_filter( 'woocommerce_view_order_actions', function( $actions, $order ) {
+/* WooCommerce My Account → Orders table actions */
+add_filter( 'woocommerce_my_account_my_orders_actions', function( $actions, $order ) {
 	if ( ! dsr_is_enabled() || ! is_user_logged_in() || ! ( $order instanceof WC_Order ) ) {
 		return $actions;
 	}
@@ -87,7 +87,12 @@ add_action( 'woocommerce_single_product_summary', function() {
 	if ( ! $product || ! is_a( $product, 'WC_Product' ) ) {
 		return;
 	}
-	$purchase = dsr_customer_purchase( $product->get_id(), get_current_user_id() );
+	$uid = get_current_user_id();
+	// Fast lookup-table guard so non-buyers never run wc_get_orders() on product pages.
+	if ( function_exists( 'wc_customer_bought_product' ) && ! wc_customer_bought_product( '', $uid, $product->get_id() ) ) {
+		return;
+	}
+	$purchase = dsr_customer_purchase( $product->get_id(), $uid );
 	if ( ! $purchase ) {
 		return;
 	}
@@ -141,7 +146,7 @@ function dsr_order_meta_box( $post_or_order ) {
 				esc_url( admin_url( 'admin.php?page=digistore-refunds&refund=' . absint( $r['id'] ) ) ),
 				esc_html( $r['number'] ),
 				esc_html( dsr_status_label( $r['status'] ) ),
-				esc_html( strip_tags( wc_price( (float) $r['requested_amount'] ) ) )
+				esc_html( dsr_plain_price( (float) $r['requested_amount'] ) )
 			);
 		}
 		echo '</ul>';
