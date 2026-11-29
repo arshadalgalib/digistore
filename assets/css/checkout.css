@@ -56,22 +56,25 @@
 .woocommerce-terms-and-conditions-wrapper{font-size:.86rem;margin-bottom:14px}
 .woocommerce-terms-and-conditions-wrapper a{color:var(--brand-600);font-weight:600}
 
-/* Native coupon (moved into payment step by JS) */
-.woocommerce-form-coupon-toggle .woocommerce-info{margin-bottom:0}
+/* Native coupon (lives inside summary card, outside checkout form) */
+.ds-summary-coupon{padding:16px 24px;border-top:1px solid var(--line-2)}
+.ds-summary-coupon .woocommerce-form-coupon-toggle .woocommerce-info{margin-bottom:0;font-size:.84rem;padding:11px 14px;box-shadow:none}
 form.checkout_coupon{border:1px solid var(--line)!important;border-radius:var(--r-sm)!important;padding:16px!important;margin:12px 0 0!important;display:flex;gap:10px;flex-wrap:wrap}
 form.checkout_coupon .form-row{margin:0;flex:1;min-width:0}
 form.checkout_coupon .form-row-first{flex:1 1 200px}
 form.checkout_coupon .form-row-last{flex:none}
 
-/* Review cards */
-#dsReviewCards .rev-card{padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
+/* Review cards — balanced 3-column grid on desktop */
+#dsReviewCards,.ds-review-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#dsReviewCards .rev-card{padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);display:flex;flex-direction:column}
 #dsReviewCards .rev-card p.lbl{font-size:.72rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:6px}
-#dsReviewCards .rev-card p.val{font-size:.88rem;font-weight:600;color:var(--text)}
-#dsReviewCards .rev-card p.sub{font-size:.82rem;color:var(--text-3)}
-#dsReviewCards .btn{margin-top:10px}
+#dsReviewCards .rev-card p.val{font-size:.88rem;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+#dsReviewCards .rev-card p.sub{font-size:.82rem;color:var(--text-3);overflow-wrap:anywhere}
+#dsReviewCards .btn{margin-top:auto;padding-top:6px;align-self:flex-start}
 
-/* Native order table inside review step */
-#dsOrderTableBlock table.shop_table{border:1px solid var(--line);border-radius:var(--r-sm);font-size:.88rem}
+/* Native order table & payment inside Step 3 — remove core.css double-box framing */
+.ds-checkout #dsOrderTableBlock #order_review{border:0;border-radius:0;padding:0;box-shadow:none;background:transparent}
+#dsOrderTableBlock table.shop_table{border:1px solid var(--line);border-radius:var(--r-sm);font-size:.88rem;margin-bottom:20px}
 #dsOrderTableBlock .woocommerce-shipping-totals select{max-width:100%}
 
 /* Step nav */
@@ -90,8 +93,8 @@ form.checkout_coupon .form-row-last{flex:none}
 .sitem__info .meta{font-size:.72rem;color:var(--text-3)}
 .sitem__info .meta b{color:var(--text)}
 .sitem__row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
-.sitem__qty{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--r-full);padding:1px}
-.sitem__qty button{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.65rem;color:var(--text-3)}
+.sitem__qty{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:var(--r-full);padding:2px}
+.sitem__qty button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;color:var(--text-3)}
 .sitem__qty button:hover{background:var(--surface-2);color:var(--brand-600)}
 .sitem__qty b{font-size:.8rem;min-width:18px;text-align:center}
 .sitem__price{font-family:'Plus Jakarta Sans';font-weight:700;color:var(--text)}
@@ -139,13 +142,17 @@ form.checkout_coupon .form-row-last{flex:none}
 /* Responsive */
 @media (max-width:980px){
   .checkout__grid{grid-template-columns:minmax(0,1fr)}
-  .summary{position:static;order:-1}
+  /* Keep form first on mobile so shoppers land directly on Step 1 fields */
+  .summary{position:static}
   /* Order table scrolls horizontally inside the collapsed single column */
   #dsOrderTableBlock .block__body{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
+@media (max-width:768px){
+  .sitem__qty button{width:40px;height:40px}
+}
 @media (max-width:700px){
-  /* Review cards get some air once a column drops below ~300px */
-  #dsReviewCards{grid-template-columns:1fr!important}
+  /* Review cards stack cleanly once columns drop below ~220px */
+  #dsReviewCards,.ds-review-cards{grid-template-columns:1fr!important}
 }
 @media (max-width:600px){
   .woocommerce form .form-row-first,.woocommerce form .form-row-last{width:100%;float:none}

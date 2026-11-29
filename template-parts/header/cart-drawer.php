@@ -39,7 +39,7 @@ if ( $wc_active ) {
 	$wc_total = WC()->cart->get_cart_total();
 }
 ?>
-<aside class="drawer" id="cart" aria-label="<?php esc_attr_e( 'Shopping cart', 'digistore' ); ?>">
+<aside class="drawer" id="cart" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Shopping cart', 'digistore' ); ?>">
 	<div class="drawer__hd">
 		<h3>
 			<?php echo esc_html( $title ); ?>

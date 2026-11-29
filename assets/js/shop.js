@@ -341,15 +341,23 @@
     }
   });
 
-  /* mobile filter drawer */
+  /* mobile filter drawer (unified with global panel/scrim/Escape/focus controller) */
   const fdrawer = $('[data-fdrawer]');
   const scrim = $('#scrim');
   function openFilters() {
+    if (window.digistoreOpenPanel && fdrawer) {
+      window.digistoreOpenPanel(fdrawer);
+      return;
+    }
     fdrawer?.classList.add('on');
     scrim?.classList.add('on');
     document.body.classList.add('no-scroll');
   }
   function closeFilters() {
+    if (window.digistoreCloseAll) {
+      window.digistoreCloseAll();
+      return;
+    }
     fdrawer?.classList.remove('on');
     if (!$('#cart')?.classList.contains('on') && !$('#mnav')?.classList.contains('on')) {
       scrim?.classList.remove('on');
@@ -387,6 +395,7 @@
         if (my !== seq || !res?.success) return;
         grid.classList.toggle('list-view', S.view === 'list');
         grid.innerHTML = res.data.html;
+        window.digistoreRevealImages?.(grid);
         if (pager) pager.innerHTML = res.data.pager || '';
         const count = $('.toolbar__count', results);
         if (count && res.data.countHtml) count.innerHTML = res.data.countHtml;

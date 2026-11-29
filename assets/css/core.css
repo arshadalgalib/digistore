@@ -467,10 +467,14 @@ button{background:none;border:0;cursor:pointer}
 .toast{
   display:flex;align-items:center;gap:12px;background:var(--text);color:#fff;
   padding:13px 18px;border-radius:var(--r-sm);box-shadow:var(--sh-4);font-size:.88rem;font-weight:500;
-  transform:translateY(14px);opacity:0;transition:var(--t);max-width:340px;
+  transform:translateY(14px);opacity:0;transition:var(--t);max-width:340px;border-left:3px solid #4ADE9B;
 }
 .toast.on{transform:none;opacity:1}
-.toast i{color:#4ADE9B}
+.toast i{color:#4ADE9B;flex:none}
+.toast--err{border-left-color:#FF5B5B}
+.toast--err i{color:#FF6B6B}
+.toast--info{border-left-color:#38BDF8}
+.toast--info i{color:#38BDF8}
 
 /* ============================================================
    6. BREADCRUMB

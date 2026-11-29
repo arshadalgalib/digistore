@@ -2,7 +2,7 @@
 /**
  * DigiStore — WooCommerce checkout form override.
  *
- * Layout is split into Information → Payment → Review steps, but the DOM
+ * Layout is split into Information → Review → Payment steps, but the DOM
  * stays WooCommerce-native:
  *  - All checkout fields live inside the single <form name="checkout">.
  *  - The coupon form is rendered OUTSIDE that form (in the order summary),
@@ -108,7 +108,7 @@ $show_ship_block = $needs_shipping || ! empty( $order_fields );
 						<div><h2><?php echo esc_html( get_theme_mod( 'digistore_co_review_title', __( 'Review your details', 'digistore' ) ) ); ?></h2><p><?php echo esc_html( get_theme_mod( 'digistore_co_review_sub', __( 'Confirm your billing details and apply any discount code before paying', 'digistore' ) ) ); ?></p></div>
 					</div>
 					<div class="block__body" style="display:grid;gap:18px">
-						<div id="dsReviewCards" style="display:grid;grid-template-columns:1fr 1fr;gap:14px"></div>
+						<div id="dsReviewCards" class="ds-review-cards"></div>
 					</div>
 				</div>
 

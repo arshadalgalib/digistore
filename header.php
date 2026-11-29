@@ -63,14 +63,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 <div class="scrim" id="scrim"></div>
 
 <!-- ============ QUICK VIEW MODAL ============ -->
-<div class="modal" id="qv" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Product quick view', 'digistore' ); ?>">
+<div class="modal" id="qv" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Product quick view', 'digistore' ); ?>">
 	<div class="modal__box">
 		<div class="qv" id="qvContent"></div>
 	</div>
 </div>
 
 <!-- ============ LIGHTBOX MODAL ============ -->
-<div class="modal lbox" id="lbox" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Image preview', 'digistore' ); ?>">
+<div class="modal lbox" id="lbox" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Image preview', 'digistore' ); ?>">
 	<button type="button" class="icon-btn lbox__x js-close" aria-label="<?php esc_attr_e( 'Close preview', 'digistore' ); ?>"><i class="fa-solid fa-xmark"></i></button>
 	<div class="lbox__box">
 		<img id="lboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="<?php esc_attr_e( 'Enlarged screenshot', 'digistore' ); ?>">
@@ -78,7 +78,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 </div>
 
 <!-- ============ SEARCH MODAL ============ -->
-<div class="modal" id="searchModal" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Search marketplace', 'digistore' ); ?>">
+<div class="modal" id="searchModal" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Search marketplace', 'digistore' ); ?>">
 	<div class="modal__box" style="max-width:540px;padding:24px">
 		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
 			<h4 style="margin:0"><?php esc_html_e( 'Search Products', 'digistore' ); ?></h4>

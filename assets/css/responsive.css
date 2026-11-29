@@ -33,8 +33,10 @@ pre{max-width:100%;overflow-x:auto}
 .btn,.icon-btn,.page-numbers,.pager button,.viewtog button,.stab,.tab{min-height:44px}
 .btn--xs,.pager button,.viewtog button{min-height:38px}
 
-/* Sticky elements never cover content on small screens */
-.admin-bar .hdr{top:0}
+/* Respect WordPress Admin Bar heights across breakpoints */
+.admin-bar .hdr{top:32px}
+@media(max-width:782px){.admin-bar .hdr{top:46px}}
+@media(max-width:600px){.admin-bar .hdr{top:0}}
 
 /* ---- 1. Large desktop 1440px+ ---- */
 @media(min-width:1440px){
@@ -107,10 +109,12 @@ pre{max-width:100%;overflow-x:auto}
   .toolbar{flex-direction:column;align-items:stretch}
   .sortbox{justify-content:space-between;flex-wrap:wrap}
 
-  /* Product cards stay readable (touch: hover actions hidden, CTA remains) */
+  /* Product cards stay readable; keep Quick View & Wishlist accessible on touch */
   .product__body{padding:16px}
   .product__price{flex-wrap:wrap}
-  .product__actions{display:none}
+  .icon-btn.wish{width:44px;height:44px}
+  .product__actions{transform:none;inset:auto 10px 10px auto;padding:0;background:none;justify-content:flex-end}
+  .product__actions .btn{min-height:38px;padding:0 13px;font-size:.78rem;background:rgba(255,255,255,.94);box-shadow:var(--sh-2)}
 
   /* Shop */
   .prange__vals input{min-height:42px}

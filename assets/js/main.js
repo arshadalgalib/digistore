@@ -24,12 +24,21 @@
     document.body.appendChild(toastWrap);
   }
 
-  window.digistoreToast = function (msg, icon = 'fa-circle-check', type = 'ok') {
+  window.digistoreToast = function (msg, icon = 'fa-circle-check', type = '') {
+    const icoStr = String(icon || 'fa-circle-check');
+    let kind = type;
+    if (!kind) {
+      if (/exclamation|xmark|triangle|ban/i.test(icoStr)) kind = 'err';
+      else if (/circle-info|\binfo\b/i.test(icoStr)) kind = 'info';
+      else kind = 'ok';
+    }
     const el = document.createElement('div');
-    el.className = 'toast';
-    const icoClass = icon.startsWith('fa-') ? `fa-solid ${icon}` : icon;
+    el.className = 'toast toast--' + kind;
+    el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    const icoClass = icoStr.startsWith('fa-') ? `fa-solid ${icoStr}` : icoStr;
     const ico = document.createElement('i');
     ico.className = icoClass;
+    ico.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
     text.textContent = String(msg);
     el.appendChild(ico);
@@ -39,7 +48,7 @@
     setTimeout(() => {
       el.classList.remove('on');
       setTimeout(() => el.remove(), 300);
-    }, 2800);
+    }, kind === 'err' ? 4000 : 2800);
   };
 
   /* ============================================================
@@ -73,7 +82,7 @@
   }
 
   /* ============================================================
-     PANEL / DRAWER / MODAL CONTROLLER
+     PANEL / DRAWER / MODAL CONTROLLER (exclusive + focus trap)
      ============================================================ */
   const scrim = $('#scrim');
   const burger = $('#burger');
@@ -82,26 +91,79 @@
   const qv = $('#qv');
   const lbox = $('#lbox');
   const searchModal = $('#searchModal');
+  const FOCUSABLE = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  let activePanel = null;
+  let lastTrigger = null;
+
+  function allPanels() {
+    const list = [mnav, cart, qv, lbox, searchModal];
+    const fdrawer = document.querySelector('[data-fdrawer]');
+    if (fdrawer) list.push(fdrawer);
+    return list.filter(Boolean);
+  }
 
   function openPanel(el) {
     if (!el) return;
+    if (!activePanel && document.activeElement && document.activeElement !== document.body) {
+      lastTrigger = document.activeElement;
+    }
+    // Close any other open drawer/modal first so modals never stack over drawers.
+    allPanels().forEach(p => {
+      if (p !== el) {
+        p.classList.remove('on');
+        p.setAttribute('aria-hidden', 'true');
+      }
+    });
+    if (burger && el !== mnav) {
+      burger.classList.remove('on');
+      burger.setAttribute('aria-expanded', 'false');
+    }
+    activePanel = el;
     el.classList.add('on');
+    el.setAttribute('aria-hidden', 'false');
     if (scrim) scrim.classList.add('on');
     document.body.classList.add('no-scroll');
+    requestAnimationFrame(() => {
+      const target = el.querySelector(FOCUSABLE) || el;
+      if (target === el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      try { target.focus({ preventScroll: true }); } catch (e) {}
+    });
   }
 
   function closeAll() {
-    [mnav, cart, qv, lbox, searchModal].forEach(el => el && el.classList.remove('on'));
+    allPanels().forEach(el => {
+      el.classList.remove('on');
+      el.setAttribute('aria-hidden', 'true');
+    });
+    activePanel = null;
     if (scrim) scrim.classList.remove('on');
     if (burger) {
       burger.classList.remove('on');
       burger.setAttribute('aria-expanded', 'false');
     }
     document.body.classList.remove('no-scroll');
+    if (lastTrigger && document.contains(lastTrigger) && typeof lastTrigger.focus === 'function') {
+      const t = lastTrigger;
+      lastTrigger = null;
+      try { t.focus({ preventScroll: true }); } catch (e) {}
+    } else {
+      lastTrigger = null;
+    }
   }
 
   window.digistoreOpenPanel = openPanel;
   window.digistoreCloseAll = closeAll;
+
+  window.digistoreRevealImages = function (root = document) {
+    (root || document).querySelectorAll('.product__media img, .gal__stage img').forEach(img => {
+      if (img.complete) img.classList.add('is-loaded');
+      else {
+        img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+        img.addEventListener('error', () => img.classList.add('is-loaded'), { once: true });
+      }
+    });
+  };
+  window.digistoreRevealImages();
 
   if (burger) {
     burger.addEventListener('click', () => {
@@ -140,6 +202,24 @@
     if (e.key === 'Escape') {
       closeAll();
       if (window.digistoreCloseDrops) window.digistoreCloseDrops();
+      return;
+    }
+    if (e.key === 'Tab' && activePanel && activePanel.classList.contains('on')) {
+      const items = [...activePanel.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+      if (!items.length) {
+        e.preventDefault();
+        activePanel.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !activePanel.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !activePanel.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 
