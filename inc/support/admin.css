@@ -1,0 +1,86 @@
+/* DigiStore Support Desk — Admin CSS */
+.dsp-admin .dsp-toolbar { margin: 16px 0; }
+.dsp-admin .dsp-search { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dsp-admin .dsp-search input[type="search"] { min-width: 240px; }
+
+.dsp-admin .dsp-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 8px; }
+@media (min-width: 1100px) {
+    .dsp-admin .dsp-grid { grid-template-columns: minmax(420px, 1fr) minmax(0, 1.2fr); align-items: start; }
+}
+
+.dsp-admin .dsp-list-pane,
+.dsp-admin .dsp-detail-pane { background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; overflow: hidden; }
+.dsp-admin tbody tr.dsp-selected { background: #eef2ff; box-shadow: inset 3px 0 0 #4f46e5; }
+
+.dsp-admin .dsp-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+.dsp-admin .dsp-order-ref { font-size: 11px; color: #646970; }
+
+.dsp-admin .dsp-badge {
+    display: inline-flex; align-items: center;
+    padding: 2px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+    line-height: 1.7; white-space: nowrap;
+}
+.dsp-status-open { background: #e8f5e9; color: #2e7d32; }
+.dsp-status-awaiting_customer { background: #fff3e0; color: #e65100; }
+.dsp-status-awaiting_support { background: #e3f2fd; color: #1565c0; }
+.dsp-status-in_progress { background: #f3e5f5; color: #4a148c; }
+.dsp-status-resolved { background: #e0f2f1; color: #00695c; }
+.dsp-status-closed { background: #eceff1; color: #455a64; }
+.dsp-priority-low { background: #e3f2fd; color: #1565c0; }
+.dsp-priority-normal { background: #f3e5f5; color: #6a1b9a; }
+.dsp-priority-high { background: #fff3e0; color: #e65100; }
+.dsp-priority-urgent { background: #ffebee; color: #c62828; }
+.dsp-category-general { background: #e8eaf6; color: #283593; }
+.dsp-category-technical { background: #e0f2f1; color: #00695c; }
+.dsp-category-billing { background: #fce4ec; color: #880e4f; }
+.dsp-category-order { background: #fff8e1; color: #f57f17; }
+.dsp-category-product { background: #f3e5f5; color: #4a148c; }
+
+.dsp-admin .dsp-pagination { padding: 12px 16px; border-top: 1px solid #eee; text-align: center; }
+.dsp-admin .dsp-pagination .page-numbers { display: inline-block; padding: 4px 10px; }
+
+.dsp-admin .dsp-ticket-header { padding: 16px 18px 14px; border-bottom: 1px solid #eee; }
+.dsp-admin .dsp-ticket-header h2 { margin: 0 0 4px; font-size: 19px; }
+.dsp-admin .dsp-ticket-sub { margin: 0 0 10px; color: #646970; font-size: 13px; }
+.dsp-admin .dsp-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.dsp-admin .dsp-messages {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 18px; background: #f6f7f7;
+    max-height: 560px; overflow-y: auto;
+}
+.dsp-admin .dsp-message { padding: 12px 14px; border-radius: 10px; max-width: 85%; background: #fff; border: 1px solid #dcdcde; overflow-wrap: anywhere; }
+.dsp-admin .dsp-message.dsp-staff { background: #e7f6ec; border-color: #cde9d4; }
+.dsp-admin .dsp-message-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; color: #646970; }
+.dsp-admin .dsp-message-head strong { color: #1d2327; font-size: 13px; }
+.dsp-admin .dsp-message-body { font-size: 14px; line-height: 1.65; }
+.dsp-admin .dsp-message-body p:first-child { margin-top: 0; }
+.dsp-admin .dsp-message-body p:last-child { margin-bottom: 0; }
+.dsp-admin .dsp-attachments { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.dsp-admin .dsp-attachment {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; background: rgba(0,0,0,.05); border-radius: 6px;
+    text-decoration: none; color: #1d2327; font-size: 13px;
+}
+.dsp-admin .dsp-attachment:hover { background: rgba(0,0,0,.1); }
+.dsp-admin .dsp-file-size { margin-left: auto; color: #787c82; font-size: 12px; }
+
+.dsp-admin .dsp-reply-form { padding: 16px 18px; border-top: 1px solid #eee; background: #fff; }
+.dsp-admin .dsp-reply-form h3 { margin: 0 0 10px; }
+.dsp-admin .dsp-reply-form textarea { width: 100%; margin-bottom: 10px; }
+.dsp-admin .dsp-file-row { margin-bottom: 12px; }
+.dsp-admin .dsp-hint { display: block; margin-top: 4px; color: #646970; font-size: 12px; }
+.dsp-admin .dsp-status-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.dsp-admin .dsp-empty { padding: 70px 24px; text-align: center; color: #646970; }
+.dsp-admin .dsp-empty .dashicons { font-size: 44px; width: 44px; height: 44px; color: #c3c4c7; }
+
+.dsp-admin .dsp-legacy { margin-top: 20px; max-width: 100%; padding: 16px 20px; }
+.dsp-admin .dsp-legacy h2 { margin: 0 0 8px; }
+/* Automation: env context + canned replies */
+.dsp-env{background:#f6f7f7;border:1px solid #dcdcde;border-radius:8px;padding:10px 12px;margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.82rem}
+.dsp-env-item{background:#fff;border:1px solid #dcdcde;border-radius:999px;padding:2px 10px}
+.dsp-env-note{width:100%;margin:4px 0 0;color:#50575e}
+.dsp-canned-row{display:flex;gap:8px;margin-bottom:8px}
+.dsp-canned-row select{flex:1}

@@ -1,0 +1,13 @@
+/* DigiStore KB admin */
+#dkb_details .dkb-prods label{font-weight:400}
+.dkb-picker{margin-top:6px}
+.dkb-picker-drop{display:flex;gap:8px;margin-bottom:4px}
+.dkb-picker-drop select{flex:1;min-width:0;max-width:100%}
+.dkb-prod-results{list-style:none;margin:6px 0 0;padding:6px;background:#fff;border:1px solid #ccd0d4;border-radius:4px;max-height:220px;overflow:auto}
+.dkb-prod-results li{padding:4px 6px}
+.dkb-prod-results li.muted{color:#646970}
+.dkb-prod-list{list-style:none;margin:10px 0 0;padding:0}
+.dkb-prod-list li{display:flex;gap:8px;align-items:center;background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px;padding:7px 10px;margin-bottom:6px}
+.dkb-prod-list small{color:#646970}
+.dkb-prod-actions{margin-left:auto;display:flex;gap:10px;align-items:center}
+.dkb-prod-actions .button-link{color:#b32d2e;cursor:pointer}

@@ -1,0 +1,16 @@
+/* DigiStore Secure Downloads center */
+.dsd-grid{display:grid;gap:14px}
+.dsd-card{border:1px solid var(--line,#e5e7f0);border-radius:14px;background:#fff;padding:16px;display:grid;gap:12px}
+.dsd-top{display:flex;gap:14px;align-items:flex-start}
+.dsd-top img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none}
+.dsd-top h4{margin:0 0 6px;font-size:1rem}
+.dsd-top h4 a{color:inherit;text-decoration:none}
+.dsd-top .meta{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--text-2,#5b6472)}
+.dsd-files{display:flex;gap:8px;flex-wrap:wrap}
+.dsd-files .btn small{opacity:.75;font-weight:400}
+.dsd-note{font-size:.84rem;color:var(--text-2,#5b6472);margin:0}
+.dsd-links{display:flex;gap:8px;flex-wrap:wrap}
+.dsd-prev,.dsd-hist{border-top:1px solid var(--line,#eef0f7);padding-top:10px;display:grid;gap:8px}
+.dsd-prev-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.84rem}
+.dsd-prev-row small{width:100%;color:var(--text-2,#5b6472)}
+.dsd-hist-row{display:flex;gap:10px;font-size:.8rem;color:var(--text-2,#5b6472)}

@@ -1,0 +1,29 @@
+/* DigiStore Refund Request Center — staff admin */
+.dsr-admin .dsr-stat-row{display:flex;gap:12px;margin:16px 0}
+.dsr-admin .dsr-stat{background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:12px 18px;display:grid;min-width:140px}
+.dsr-admin .dsr-stat strong{font-size:1.3rem}
+.dsr-admin .dsr-stat span{color:#646970;font-size:.8rem}
+.dsr-admin .dsr-filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.dsr-admin .dsr-grid{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:16px;align-items:start}
+.dsr-admin .dsr-list-pane,.dsr-admin .dsr-detail-pane{background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:14px}
+.dsr-admin .dsr-meta{font-size:.8rem;color:#646970;margin-top:4px}
+.dsr-admin tr.dsr-selected td{background:#f0f6ff}
+.dsr-admin .dsr-detail h2{margin:0}
+.dsr-admin .dsr-sub{color:#646970;margin:4px 0 12px}
+.dsr-admin .dsr-kv{margin:12px 0}
+.dsr-admin .dsr-kv th{width:170px}
+.dsr-admin .dsr-actions{display:grid;gap:10px;margin:12px 0}
+.dsr-admin .dsr-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#f6f7f7;border:1px solid #dcdcde;border-radius:8px;padding:10px 12px}
+.dsr-admin .dsr-form.dsr-process{background:#f0f6ff;border-color:#72aee6}
+.dsr-admin .dsr-empty{padding:60px 20px;text-align:center;color:#646970}
+.dsr-badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:.72rem;font-weight:700}
+.dsr-status-pending{background:#fef9c3;color:#854d0e}
+.dsr-status-under_review{background:#dbeafe;color:#1d4ed8}
+.dsr-status-info_requested{background:#ffedd5;color:#9a3412}
+.dsr-status-approved{background:#e0e7ff;color:#3730a3}
+.dsr-status-partially_refunded{background:#ccfbf1;color:#0f766e}
+.dsr-status-refunded{background:#dcfce7;color:#15803d}
+.dsr-status-rejected{background:#fee2e2;color:#b91c1c}
+.dsr-status-cancelled{background:#f1f5f9;color:#475569}
+.dsr-admin .dsr-atts{margin:8px 0 16px 18px}
+@media(max-width:1100px){.dsr-admin .dsr-grid{grid-template-columns:1fr}}

@@ -1,0 +1,67 @@
+/* DigiStore Refund Request Center — customer panel */
+.dsr{max-width:100%}
+.dsr-eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-600,#6C63F1);margin:0 0 4px}
+.dsr h2{font-size:1.4rem;margin:0 0 4px}
+.dsr-subtitle{color:var(--text-2,#5b6472);font-size:.9rem;margin:0 0 12px}
+.dsr-error{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:14px 16px;border-radius:12px}
+.dsr-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.dsr-policy{background:var(--surface-2,#f4f5fb);border:1px solid var(--line,#e5e7f0);border-radius:12px;padding:12px 16px;font-size:.86rem;color:var(--text-2,#5b6472);margin:0 0 16px}
+.dsr-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.dsr-filters input[type=search]{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--line,#e5e7f0);border-radius:10px}
+.dsr-filters select{padding:9px 12px;border:1px solid var(--line,#e5e7f0);border-radius:10px}
+.dsr-empty{text-align:center;padding:48px 20px;border:1px dashed var(--line,#e5e7f0);border-radius:14px}
+.dsr-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.dsr-item{border:1px solid var(--line,#e5e7f0);border-radius:12px;background:#fff;transition:border-color .15s}
+.dsr-item:hover{border-color:var(--brand-200,#c9c4ff)}
+.dsr-item a{display:flex;justify-content:space-between;gap:14px;padding:14px 16px;text-decoration:none;color:inherit;flex-wrap:wrap}
+.dsr-item-main{display:grid;gap:4px}
+.dsr-num{font-weight:700}
+.dsr-item-sub{font-size:.82rem;color:var(--text-2,#5b6472)}
+.dsr-item-meta{display:grid;gap:2px;text-align:right;font-size:.82rem;color:var(--text-2,#5b6472)}
+.dsr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:700;width:fit-content}
+.dsr-status-pending{background:#fef9c3;color:#854d0e}
+.dsr-status-under_review{background:#dbeafe;color:#1d4ed8}
+.dsr-status-info_requested{background:#ffedd5;color:#9a3412}
+.dsr-status-approved{background:#e0e7ff;color:#3730a3}
+.dsr-status-partially_refunded{background:#ccfbf1;color:#0f766e}
+.dsr-status-refunded{background:#dcfce7;color:#15803d}
+.dsr-status-rejected{background:#fee2e2;color:#b91c1c}
+.dsr-status-cancelled{background:#f1f5f9;color:#475569}
+.dsr-detail-card{border:1px solid var(--line,#e5e7f0);border-radius:14px;background:#fff;padding:22px;display:grid;gap:16px}
+.dsr-detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.dsr-sub{font-size:.84rem;color:var(--text-2,#5b6472);margin:4px 0 0}
+.dsr-kv{margin:0;display:grid;gap:0;border:1px solid var(--line,#e5e7f0);border-radius:12px;overflow:hidden}
+.dsr-kv>div{display:grid;grid-template-columns:180px 1fr;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line,#e5e7f0)}
+.dsr-kv>div:last-child{border-bottom:0}
+.dsr-kv dt{font-weight:600;font-size:.84rem;color:var(--text-2,#5b6472)}
+.dsr-kv dd{margin:0;font-size:.9rem}
+.dsr-kv .dsr-full{grid-template-columns:180px 1fr}
+.dsr-staff-response{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px}
+.dsr-atts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.dsr-atts a{font-size:.88rem}
+.dsr-timeline{list-style:none;margin:0;padding:0;display:grid;gap:0;position:relative}
+.dsr-timeline li{padding:10px 0 10px 26px;border-left:2px solid var(--line,#e5e7f0);margin-left:6px;display:grid;gap:2px;position:relative}
+.dsr-timeline li::before{content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--brand-500,#6C63F1)}
+.dsr-timeline span{font-size:.8rem;color:var(--text-2,#5b6472)}
+.dsr-detail-actions{display:flex;gap:10px;flex-wrap:wrap}
+.dsr-form-row{display:grid;gap:6px;margin-bottom:14px}
+.dsr-form-row label{font-weight:600;font-size:.88rem}
+.dsr-form-row .req{color:#dc2626}
+.dsr-form-row .opt{color:var(--text-3,#9aa1b2);font-weight:400}
+.dsr-form-row select,.dsr-form-row input[type=number],.dsr-form-row textarea{padding:10px 12px;border:1px solid var(--line,#e5e7f0);border-radius:10px;font-size:.92rem;width:100%}
+.dsr-hint{font-size:.78rem;color:var(--text-3,#9aa1b2);margin:0}
+.dsr-form-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.dsr-back{text-decoration:none}
+.dsr-pagination ul{list-style:none;display:flex;gap:6px;padding:0}
+.dsr-modal{display:none;position:fixed;inset:0;background:rgba(15,18,34,.55);z-index:9999;align-items:center;justify-content:center;padding:20px}
+.dsr-modal.is-open{display:flex}
+.dsr-modal-box{background:#fff;border-radius:16px;padding:24px;max-width:520px;width:100%;display:grid;gap:12px}
+.dsr-modal-box textarea{width:100%;padding:10px 12px;border:1px solid var(--line,#e5e7f0);border-radius:10px}
+.dsr-notice{padding:12px 16px;border-radius:12px;margin-bottom:14px;font-size:.9rem}
+.dsr-notice.success{background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d}
+.dsr-notice.error{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+.woocommerce-dsr-refunds{margin-top:24px}
+.woocommerce-dsr-refunds ul{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.dsr-product-cta{margin-top:14px}
+.dsr-product-cta small{color:var(--text-2,#5b6472)}
+@media(max-width:640px){.dsr-kv>div,.dsr-kv .dsr-full{grid-template-columns:1fr}.dsr-item a{flex-direction:column}.dsr-item-meta{text-align:left}}

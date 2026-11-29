@@ -1,0 +1,22 @@
+/* DigiStore Advanced Wishlist */
+.dsw-hdr{position:relative;display:inline-flex}
+.dsw-tab{background:#fff;border:1px solid var(--line,#e5e7f0);border-radius:999px;padding:7px 14px;font-size:.8rem;font-weight:600;cursor:pointer;color:var(--text-2,#5b6472)}
+.dsw-tab.active{background:var(--brand-50,#eef0ff);border-color:var(--brand-200,#c9c4ff);color:var(--brand-600,#6C63F1)}
+.dsw-tab.dsw-add{border-style:dashed}
+#dswToolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.dsw-mgr{display:inline-flex;gap:6px;margin-left:auto}
+.dsw-mgr button{background:none;border:1px solid var(--line,#e5e7f0);border-radius:8px;font-size:.76rem;padding:6px 10px;cursor:pointer;color:var(--text-2,#5b6472)}
+.dsw-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.dsw-b{display:inline-flex;padding:2px 9px;border-radius:999px;font-size:.68rem;font-weight:800}
+.dsw-b.sale{background:#fee2e2;color:#b91c1c}
+.dsw-b.drop{background:#dcfce7;color:#15803d}
+.dsw-b.oos{background:#f1f5f9;color:#475569}
+.dsw-b.ver{background:#e0e7ff;color:#3730a3}
+.dsw-b.rate{background:#fef9c3;color:#854d0e}
+.dsw-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.dsw-move{font-size:.76rem;padding:5px 8px;border:1px solid var(--line,#e5e7f0);border-radius:8px;max-width:150px}
+.dsw-cmp-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line,#e5e7f0);border-radius:12px;overflow:hidden;font-size:.84rem}
+.dsw-cmp-table th,.dsw-cmp-table td{padding:10px 12px;border-bottom:1px solid var(--line,#eef0f7);text-align:left;vertical-align:top}
+.dsw-cmp-table thead th{background:var(--surface-2,#f4f5fb)}
+#dswCompare{margin-top:18px;display:grid;gap:10px;overflow-x:auto}
+@media(max-width:640px){.dsw-mgr{margin-left:0}}
