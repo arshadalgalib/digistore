@@ -20,7 +20,6 @@ $social_tw  = get_theme_mod( 'digistore_social_tw', '#' );
 $social_ig  = get_theme_mod( 'digistore_social_ig', '#' );
 $social_li  = get_theme_mod( 'digistore_social_li', '#' );
 $social_yt  = get_theme_mod( 'digistore_social_yt', '#' );
-$show_pay   = get_theme_mod( 'digistore_footer_payments', true );
 $show_top   = get_theme_mod( 'digistore_footer_totop', true );
 
 $socials = array(
@@ -127,16 +126,13 @@ $socials = array(
 
 		<div class="ftr__bot">
 			<p>© <span id="yr"><?php echo esc_html( date( 'Y' ) ); ?></span> <?php echo esc_html( $copyright ); ?></p>
-			<?php if ( $show_pay ) : ?>
-			<div class="pay-icons" aria-label="<?php esc_attr_e( 'Accepted payment methods', 'digistore' ); ?>">
-				<i class="fa-brands fa-cc-visa" title="Visa"></i>
-				<i class="fa-brands fa-cc-mastercard" title="Mastercard"></i>
-				<i class="fa-brands fa-cc-amex" title="American Express"></i>
-				<i class="fa-brands fa-cc-paypal" title="PayPal"></i>
-				<i class="fa-brands fa-cc-apple-pay" title="Apple Pay"></i>
-				<i class="fa-brands fa-bitcoin" title="Crypto"></i>
+			<div class="ftr__payments">
+				<?php
+				if ( function_exists( 'digistore_render_footer_payments' ) ) {
+					digistore_render_footer_payments();
+				}
+				?>
 			</div>
-			<?php endif; ?>
 		</div>
 	</div>
 </footer>

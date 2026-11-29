@@ -449,7 +449,70 @@ if ( ! function_exists( 'digistore_customize_register' ) ) {
 	digistore_add( $wp_customize, 'digistore_social_ig', 's_footer_social', __( 'Instagram URL', 'digistore' ), 'text', '#', 'digistore_sanitize_url_allow_anchor' );
 	digistore_add( $wp_customize, 'digistore_social_li', 's_footer_social', __( 'LinkedIn URL', 'digistore' ), 'text', '#', 'digistore_sanitize_url_allow_anchor' );
 	digistore_add( $wp_customize, 'digistore_social_yt', 's_footer_social', __( 'YouTube URL', 'digistore' ), 'text', '#', 'digistore_sanitize_url_allow_anchor' );
-	digistore_add( $wp_customize, 'digistore_footer_payments', 's_footer_extras', __( 'Show Payment Icons', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
+	digistore_add( $wp_customize, 'digistore_footer_payments', 's_footer_extras', __( 'Show Payment Icons / Image', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox', array( 'partial' => array( 'selector' => '.ftr__payments', 'render_callback' => 'digistore_partial_footer_payments' ) ) );
+	if ( $wp_customize->get_section( 's_footer_extras' ) ) {
+		$wp_customize->add_setting(
+			'digistore_footer_payment_image',
+			array(
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+				'transport'         => 'refresh',
+			)
+		);
+		$wp_customize->add_control(
+			new WP_Customize_Media_Control(
+				$wp_customize,
+				'digistore_footer_payment_image',
+				array(
+					'label'           => __( 'Custom Payment Methods Image', 'digistore' ),
+					'description'     => __( 'Upload a custom payment badges strip (PNG, WebP, JPG, or SVG). Replaces the default payment icons when set.', 'digistore' ),
+					'section'         => 's_footer_extras',
+					'mime_type'       => 'image',
+					'active_callback' => digistore_active_if( 'digistore_footer_payments' ),
+				)
+			)
+		);
+		if ( isset( $wp_customize->selective_refresh ) ) {
+			$wp_customize->selective_refresh->add_partial(
+				'digistore_footer_payment_image',
+				array(
+					'selector'        => '.ftr__payments',
+					'render_callback' => 'digistore_partial_footer_payments',
+				)
+			);
+		}
+	}
+	digistore_add(
+		$wp_customize,
+		'digistore_footer_payment_image_height',
+		's_footer_extras',
+		__( 'Payment Image Max Height (px)', 'digistore' ),
+		'number',
+		32,
+		'absint',
+		array(
+			'requires'    => 'digistore_footer_payments',
+			'input_attrs' => array(
+				'min'  => 18,
+				'max'  => 96,
+				'step' => 2,
+			),
+			'partial'     => array(
+				'selector'        => '.ftr__payments',
+				'render_callback' => 'digistore_partial_footer_payments',
+			),
+		)
+	);
+	digistore_add(
+		$wp_customize,
+		'digistore_footer_payment_image_alt',
+		's_footer_extras',
+		__( 'Payment Image Alt Text', 'digistore' ),
+		'text',
+		__( 'Accepted payment methods', 'digistore' ),
+		'sanitize_text_field',
+		array( 'requires' => 'digistore_footer_payments' )
+	);
 	digistore_add( $wp_customize, 'digistore_footer_totop', 's_footer_extras', __( 'Show Back-to-Top Button', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
 
 	/* ================================================================
@@ -676,6 +739,58 @@ if ( ! function_exists( 'digistore_partial_cta_title' ) ) {
 if ( ! function_exists( 'digistore_partial_copyright' ) ) {
 	function digistore_partial_copyright() {
 		echo '© <span id="yr">' . esc_html( date( 'Y' ) ) . '</span> ' . esc_html( get_theme_mod( 'digistore_footer_copyright', 'DigiStore, Inc. All rights reserved.' ) );
+	}
+}
+
+if ( ! function_exists( 'digistore_render_footer_payments' ) ) {
+	function digistore_render_footer_payments() {
+		if ( ! get_theme_mod( 'digistore_footer_payments', true ) ) {
+			return;
+		}
+		$pay_img = get_theme_mod( 'digistore_footer_payment_image', 0 );
+		$pay_h   = absint( get_theme_mod( 'digistore_footer_payment_image_height', 32 ) );
+		$pay_h   = max( 18, min( 96, $pay_h ? $pay_h : 32 ) );
+		$pay_alt = trim( (string) get_theme_mod( 'digistore_footer_payment_image_alt', __( 'Accepted payment methods', 'digistore' ) ) );
+		if ( '' === $pay_alt ) {
+			$pay_alt = __( 'Accepted payment methods', 'digistore' );
+		}
+
+		$img_html = '';
+		if ( is_numeric( $pay_img ) && (int) $pay_img > 0 ) {
+			$img_html = wp_get_attachment_image(
+				(int) $pay_img,
+				'full',
+				false,
+				array(
+					'class'   => 'pay-icons__img',
+					'alt'     => $pay_alt,
+					'loading' => 'lazy',
+				)
+			);
+		} elseif ( is_string( $pay_img ) && '' !== trim( $pay_img ) ) {
+			$img_html = '<img class="pay-icons__img" src="' . esc_url( $pay_img ) . '" alt="' . esc_attr( $pay_alt ) . '" loading="lazy">';
+		}
+
+		if ( '' !== $img_html ) {
+			echo '<div class="pay-icons pay-icons--img" style="--pay-h:' . (int) $pay_h . 'px" aria-label="' . esc_attr( $pay_alt ) . '">' . $img_html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_get_attachment_image / esc_url escaped above.
+			return;
+		}
+		?>
+		<div class="pay-icons" aria-label="<?php esc_attr_e( 'Accepted payment methods', 'digistore' ); ?>">
+			<i class="fa-brands fa-cc-visa" title="Visa"></i>
+			<i class="fa-brands fa-cc-mastercard" title="Mastercard"></i>
+			<i class="fa-brands fa-cc-amex" title="American Express"></i>
+			<i class="fa-brands fa-cc-paypal" title="PayPal"></i>
+			<i class="fa-brands fa-cc-apple-pay" title="Apple Pay"></i>
+			<i class="fa-brands fa-bitcoin" title="Crypto"></i>
+		</div>
+		<?php
+	}
+}
+
+if ( ! function_exists( 'digistore_partial_footer_payments' ) ) {
+	function digistore_partial_footer_payments() {
+		digistore_render_footer_payments();
 	}
 }
 

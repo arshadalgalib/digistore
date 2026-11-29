@@ -525,8 +525,13 @@ button{background:none;border:0;cursor:pointer}
 .fcol a{font-size:.86rem;color:rgba(255,255,255,.55);transition:var(--t);display:inline-block}
 .fcol a:hover{color:#fff;transform:translateX(4px)}
 .ftr__bot{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding-top:26px;font-size:.82rem;color:rgba(255,255,255,.48)}
-.pay{display:flex;gap:12px;font-size:1.7rem;color:rgba(255,255,255,.3)}
-.pay i:hover{color:rgba(255,255,255,.7)}
+.ftr__payments{display:flex;align-items:center;max-width:100%}
+.ftr__payments:empty{display:none}
+.pay,.pay-icons{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:1.7rem;color:rgba(255,255,255,.45)}
+.pay i,.pay-icons i{transition:color var(--t)}
+.pay i:hover,.pay-icons i:hover{color:rgba(255,255,255,.85)}
+.pay-icons--img{font-size:0;line-height:0}
+.pay-icons__img{display:block;width:auto;height:auto;max-width:100%;max-height:var(--pay-h,32px);object-fit:contain;border-radius:4px}
 
 .totop{position:fixed;right:20px;bottom:20px;width:48px;height:48px;border-radius:50%;background:var(--g-brand);color:#fff;display:grid;place-items:center;box-shadow:var(--sh-brand);z-index:60;opacity:0;visibility:hidden;transform:translateY(12px);transition:var(--t)}
 .totop.on{opacity:1;visibility:visible;transform:none}

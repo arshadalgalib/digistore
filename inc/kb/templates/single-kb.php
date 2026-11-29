@@ -272,7 +272,7 @@ while ( have_posts() ) :
 		<?php endif; ?>
 	</div>
 
-	<?php if ( get_theme_mod( 'digistore_kb_show_backtop', true ) && ! get_theme_mod( 'digistore_footer_backtop', true ) ) : ?>
+	<?php if ( get_theme_mod( 'digistore_kb_show_backtop', true ) && ! get_theme_mod( 'digistore_footer_totop', true ) ) : ?>
 		<button class="dkb-top" aria-label="<?php esc_attr_e( 'Back to top', 'digistore' ); ?>" hidden><i class="fa-solid fa-arrow-up"></i></button>
 	<?php endif; ?>
 
