@@ -59,12 +59,16 @@ function digistore_schema_markup() {
 	);
 
 	// 2. Organization Schema
+	$org_logo_id = absint( get_theme_mod( 'digistore_header_logo', 0 ) );
+	if ( ! $org_logo_id ) {
+		$org_logo_id = absint( get_theme_mod( 'custom_logo', 0 ) );
+	}
 	$schemas[] = array(
 		'@context' => 'https://schema.org',
 		'@type'    => 'Organization',
 		'name'     => get_bloginfo( 'name' ),
 		'url'      => home_url( '/' ),
-		'logo'     => esc_url( wp_get_attachment_image_url( get_theme_mod( 'custom_logo' ), 'full' ) ),
+		'logo'     => esc_url( $org_logo_id ? wp_get_attachment_image_url( $org_logo_id, 'full' ) : '' ),
 		'sameAs'   => array_filter(
 			array(
 				get_theme_mod( 'digistore_social_fb' ),

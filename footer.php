@@ -37,14 +37,20 @@ $socials = array(
 	<div class="wrap">
 		<div class="ftr__grid">
 			<div class="ftr__about">
-				<?php if ( has_custom_logo() ) : ?>
-					<?php the_custom_logo(); ?>
-				<?php else : ?>
+				<?php
+				if ( function_exists( 'digistore_render_brand_logo' ) ) {
+					digistore_render_brand_logo( 'footer' );
+				} elseif ( has_custom_logo() ) {
+					the_custom_logo();
+				} else {
+					?>
 					<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="logo">
 						<span class="logo__mark"><i class="fa-solid fa-bolt"></i></span>
 						Digi<em>Store</em>
 					</a>
-				<?php endif; ?>
+					<?php
+				}
+				?>
 				<?php if ( $about_bio ) : ?><p><?php echo esc_html( $about_bio ); ?></p><?php endif; ?>
 				<div class="socials">
 					<?php foreach ( $socials as $s ) :

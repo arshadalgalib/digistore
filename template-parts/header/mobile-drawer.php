@@ -22,14 +22,20 @@ $support      = get_theme_mod( 'digistore_mobile_support', '24/7 support · supp
 ?>
 <aside class="mnav" id="mnav" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Mobile menu', 'digistore' ); ?>">
 	<div class="drawer__hd">
-		<?php if ( has_custom_logo() ) : ?>
-			<?php the_custom_logo(); ?>
-		<?php else : ?>
+		<?php
+		if ( function_exists( 'digistore_render_brand_logo' ) ) {
+			digistore_render_brand_logo( 'mobile' );
+		} elseif ( has_custom_logo() ) {
+			the_custom_logo();
+		} else {
+			?>
 			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="logo">
 				<span class="logo__mark"><i class="fa-solid fa-bolt"></i></span>
 				Digi<em>Store</em>
 			</a>
-		<?php endif; ?>
+			<?php
+		}
+		?>
 		<button class="icon-btn js-close" aria-label="<?php esc_attr_e( 'Close menu', 'digistore' ); ?>">
 			<i class="fa-solid fa-xmark"></i>
 		</button>

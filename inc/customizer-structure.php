@@ -59,7 +59,7 @@ if ( ! function_exists( 'digistore_customizer_structure' ) ) {
 				30,
 				array(
 					's_header_announce' => array( __( 'Announcement Bar', 'digistore' ), __( 'Top promo bar above the header.', 'digistore' ), 10 ),
-					's_header_main'     => array( __( 'Header', 'digistore' ), __( 'Sticky behavior, search, cart and account buttons.', 'digistore' ), 20 ),
+					's_header_main'     => array( __( 'Header', 'digistore' ), __( 'Header logo, sizing, sticky behavior, search, cart and account buttons.', 'digistore' ), 20 ),
 					's_header_nav'      => array( __( 'Navigation & Drawers', 'digistore' ), __( 'Menu links, mobile drawer and cart drawer texts.', 'digistore' ), 30 ),
 				),
 			),
