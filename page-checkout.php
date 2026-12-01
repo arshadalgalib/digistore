@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Checkout Flow
- * Native WooCommerce checkout. Uses the theme's multi-step classic template
+ * Native WooCommerce checkout. Uses the theme's single-page classic template
  * (woocommerce/checkout/form-checkout.php) for the shortcode checkout and
  * renders the WooCommerce Checkout Block unchanged when the page contains it.
  *

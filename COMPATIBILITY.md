@@ -28,5 +28,5 @@
 
 ## Third-party limits
 
-No compatibility claim is made for untested gateways or extensions. Payment and shipping behavior depends on the selected plugins and their Store API/classic checkout support. Block Checkout may differ from the classic multi-step layout intentionally while retaining WooCommerce's native hooks and payment APIs.
+No compatibility claim is made for untested gateways or extensions. Payment and shipping behavior depends on the selected plugins and their Store API/classic checkout support. The classic checkout presents customer details, order review, and payment together on one page while retaining WooCommerce's native hooks and payment APIs. Block Checkout uses WooCommerce's native block layout.
 

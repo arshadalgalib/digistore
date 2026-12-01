@@ -20,7 +20,7 @@ Key Features:
 * **Complete Template Suite:**
   - `front-page.php`: Conversion-optimized landing page with interactive filters, animated counters, pricing switchers, and FAQ accordions.
   - `single-product.php`: Comprehensive digital asset showcase featuring gallery lightbox, sticky buy box, license switcher (Regular vs. Extended), support add-on, tabbar scrollspy, tech specs, version changelogs, customer reviews breakdown, and mobile sticky buy bar.
-  - `page-checkout.php`: High-converting multi-step checkout flow (Contact & Billing -> Payment -> Review -> Instant Download & License Key) with real-time card preview and discount coupon calculation.
+  - `page-checkout.php`: Streamlined single-page WooCommerce checkout with customer details, live order review, coupons, and native payment gateways shown together—no intermediate Continue steps.
   - `page-my-account.php`: Dedicated customer dashboard with tab navigation for recent downloads, order history, license key copying, wishlist, support tickets, and account settings.
   - `archive-product.php`: Product catalog with live category filtering, sorting, and pagination.
 * **WooCommerce Compatible:** Works 100% out of the box with native digital product CPT when WooCommerce is not present, yet seamlessly bridges with WooCommerce cart fragments and checkout if WooCommerce is activated!

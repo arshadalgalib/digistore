@@ -51,7 +51,7 @@ Every single section, color, and heading is editable through **Appearance > Cust
   - Technical specifications table, version changelog timeline, rating breakdown bars, and review form
   - Similar / Related products grid
   - Sticky mobile buy bar with title, price, and instant add-to-cart trigger
-- `page-checkout.php`: High-converting multi-step checkout wizard (Contact & Billing -> Payment -> Review -> Instant Download & License Key) with real-time credit card formatting, brand detection, and promo code support (`DIGI45`).
+- `page-checkout.php`: Streamlined single-page WooCommerce checkout with contact and billing details, native order review, coupon entry, and payment gateways available together—no interstitial steps.
 - `page-my-account.php`: Customer account dashboard with dynamic tab navigation for:
   - Welcome banner & metric cards (Active Downloads, Licenses, Investment, Open Tickets)
   - My Downloads with version tags and download buttons
@@ -95,14 +95,14 @@ digistore/
 │   │   ├── core.css            (Tokens, reset, buttons, forms, header, footer, drawers, toasts)
 │   │   ├── home.css            (Hero, marquee, categories, products, services, pricing, FAQ)
 │   │   ├── product.css         (Gallery, buy box, tabbar, specs, changelog, reviews, mobile bar)
-│   │   ├── checkout.css        (Multi-step flow, payment cards, order summary, success screen)
+│   │   ├── checkout.css        (Single-page checkout, payment cards, order summary, success screen)
 │   │   ├── account.css         (Dashboard sidebar, downloads, orders, licenses, tickets, settings)
 │   │   └── woocommerce.css     (WooCommerce layout and styling bridge)
 │   └── js/
 │       ├── main.js             (Cart drawer, mobile drawer, toasts, quick-view, search, lightbox)
 │       ├── home.js             (Category filters, pricing switcher, accordion, counters, wishlist)
 │       ├── product.js          (Gallery thumbnails, license toggle, scrollspy, sticky buy bar)
-│       ├── checkout.js         (Step validation, card formatting, coupon logic, order submission)
+│       ├── checkout.js         (WooCommerce summary sync and thank-you page helpers)
 │       └── account.js          (Tab switching, license key copy, invoice PDF simulation)
 ├── inc/
 │   ├── setup.php               (Theme supports, image sizes, nav menus)
@@ -119,7 +119,7 @@ digistore/
 │   ├── header/                 (Announcement bar, navigation, mobile drawer, cart drawer)
 │   ├── product/                (Card, hero, tabbar, overview, specs, changelog, reviews, FAQ, rail)
 │   ├── account/                (Sidebar, tab panels)
-│   ├── checkout/               (Multi-step form, order summary)
+│   ├── checkout/               (Checkout wrapper and order summary)
 │   ├── content/                (Standard post, single post, page, no-results)
 │   └── [sections].php          (Hero, marquee, categories, services, process, why-us, pricing, etc.)
 ├── front-page.php              (Homepage template)

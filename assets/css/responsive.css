@@ -195,8 +195,6 @@ pre{max-width:100%;overflow-x:auto}
   .ds-coupon{flex-direction:column}
   .ds-coupon .btn{width:100%}
   .woocommerce .cart-collaterals .cart_totals,.woocommerce-page .cart-collaterals .cart_totals{padding:18px}
-  .step-nav{flex-direction:column-reverse;align-items:stretch}
-  .step-nav .btn{width:100%;max-width:none}
 
   /* Account */
   .kpi,.qa{grid-template-columns:1fr}

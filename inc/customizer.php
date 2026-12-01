@@ -677,20 +677,16 @@ if ( ! function_exists( 'digistore_customize_register' ) ) {
 	 * SECTION: Checkout Page
 	 * ================================================================ */
 	digistore_add( $wp_customize, 'digistore_co_page_title', 's_woo_checkout', __( 'Page heading (empty = hide)', 'digistore' ), 'text', '', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_indicator', 's_woo_checkout', __( 'Show step indicator', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
-	digistore_add( $wp_customize, 'digistore_co_step1', 's_woo_checkout', __( 'Step 1 label', 'digistore' ), 'text', 'Information', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_step2', 's_woo_checkout', __( 'Step 2 label', 'digistore' ), 'text', 'Payment', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_step3', 's_woo_checkout', __( 'Step 3 label', 'digistore' ), 'text', 'Review', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_contact_title', 's_woo_checkout', __( 'Contact block: title', 'digistore' ), 'text', 'Contact information', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_contact_title', 's_woo_checkout', __( 'Contact block: title', 'digistore' ), 'text', 'Contact and billing details', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_contact_sub', 's_woo_checkout', __( 'Contact block: subtitle', 'digistore' ), 'text', "We'll send your receipt and download link here", 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_ship_title', 's_woo_checkout', __( 'Shipping block: title', 'digistore' ), 'text', 'Shipping address', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_ship_sub', 's_woo_checkout', __( 'Shipping block: subtitle', 'digistore' ), 'text', 'Where should we send physical items?', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_pay_title', 's_woo_checkout', __( 'Payment block: title', 'digistore' ), 'text', 'Payment method', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_pay_sub', 's_woo_checkout', __( 'Payment block: subtitle', 'digistore' ), 'text', 'All transactions are encrypted and secure', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_pay_title', 's_woo_checkout', __( 'Review and payment block: title', 'digistore' ), 'text', 'Review and payment', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_pay_sub', 's_woo_checkout', __( 'Review and payment block: subtitle', 'digistore' ), 'text', 'Review your order, choose a payment method, and place your order securely.', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_coupon', 's_woo_checkout', __( 'Show discount code block', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
-	digistore_add( $wp_customize, 'digistore_co_coupon_title', 's_woo_checkout', __( 'Coupon block: title', 'digistore' ), 'text', 'Discount code', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_review_title', 's_woo_checkout', __( 'Review block: title', 'digistore' ), 'text', 'Review your order', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_review_sub', 's_woo_checkout', __( 'Review block: subtitle', 'digistore' ), 'text', 'Please double-check everything before placing your order', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_coupon_title', 's_woo_checkout', __( 'Coupon form accessible label', 'digistore' ), 'text', 'Discount code', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_review_title', 's_woo_checkout', __( 'Order review heading', 'digistore' ), 'text', 'Your order', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_review_sub', 's_woo_checkout', __( 'Order review helper text', 'digistore' ), 'text', 'Your total updates automatically if you change your details or apply a coupon.', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_sum_title', 's_woo_checkout', __( 'Summary: title', 'digistore' ), 'text', 'Order summary', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_trust', 's_woo_checkout', __( 'Summary: trust bullets (one per line)', 'digistore' ), 'textarea', "Instant download after payment\nLifetime free updates included\n30-day money-back guarantee\nSecure 256-bit SSL encryption\n24/7 human support", 'digistore_sanitize_textarea' );
 	digistore_add( $wp_customize, 'digistore_co_powered', 's_woo_checkout', __( 'Show payments-secured line', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );

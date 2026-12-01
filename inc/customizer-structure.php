@@ -91,7 +91,7 @@ if ( ! function_exists( 'digistore_customizer_structure' ) ) {
 					's_woo_product'  => array( __( 'Single Product', 'digistore' ), __( 'Content blocks, buy box, sidebar cards and banners.', 'digistore' ), 20 ),
 					's_woo_health'   => array( __( 'Product Health', 'digistore' ), __( 'Status section labels on product pages.', 'digistore' ), 30 ),
 					's_woo_cart'     => array( __( 'Cart Drawer', 'digistore' ), __( 'Slide-out cart texts.', 'digistore' ), 40 ),
-					's_woo_checkout' => array( __( 'Checkout', 'digistore' ), __( 'Steps, blocks, fields and summary.', 'digistore' ), 50 ),
+					's_woo_checkout' => array( __( 'Checkout', 'digistore' ), __( 'Single-page checkout layout, fields and order summary.', 'digistore' ), 50 ),
 					's_woo_thanks'   => array( __( 'Order Received', 'digistore' ), __( 'Thank-you page and next steps.', 'digistore' ), 60 ),
 					's_woo_account'  => array( __( 'My Account', 'digistore' ), __( 'Dashboard menu, labels and widgets.', 'digistore' ), 70 ),
 				),
