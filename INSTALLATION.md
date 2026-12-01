@@ -9,7 +9,7 @@
 
 ## Installation
 
-1. Upload `digistore-1.8.4.zip` under **Appearance > Themes > Add New > Upload Theme**.
+1. Upload `digistore-1.8.6.zip` under **Appearance > Themes > Add New > Upload Theme**.
 2. Activate **DigiStore**.
 3. Activate WooCommerce if not already active.
 4. Open **Appearance > Customize** and restore branding, home sections, and WooCommerce copy.
