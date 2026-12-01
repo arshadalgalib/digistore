@@ -22,8 +22,9 @@
 
         const cat = btn.dataset.cat;
         productCards.forEach(card => {
-          const cardCat = card.dataset.cat;
-          if (cat === 'all' || cardCat === cat || (cat === 'wp-theme' && cardCat?.includes('theme')) || (cat === 'wp-plugin' && cardCat?.includes('plugin'))) {
+          const cardCats = String(card.dataset.cat || '').trim().split(/\s+/).filter(Boolean);
+          const match = cat === 'all' || cardCats.includes(cat);
+          if (match) {
             card.style.display = '';
             setTimeout(() => {
               card.style.opacity = '1';
@@ -83,6 +84,10 @@
     const q = $('.acc__q', acc);
     const a = $('.acc__a', acc);
     if (!q || !a) return;
+    if (acc.classList.contains('on')) {
+      a.style.maxHeight = a.scrollHeight + 'px';
+      q.setAttribute('aria-expanded', 'true');
+    }
 
     q.addEventListener('click', () => {
       const isOpen = acc.classList.contains('on');
@@ -108,6 +113,15 @@
       }
     });
   });
+  if (accs.length) {
+    window.addEventListener('resize', () => {
+      accs.forEach(acc => {
+        if (!acc.classList.contains('on')) return;
+        const a = $('.acc__a', acc);
+        if (a) a.style.maxHeight = a.scrollHeight + 'px';
+      });
+    }, { passive: true });
+  }
 
   /* ============================================================
      TESTIMONIALS CAROUSEL
@@ -116,9 +130,17 @@
   const tNext = $('#tNext');
   const tPrev = $('#tPrev');
   if (trail && tNext && tPrev) {
-    const getStep = () => (trail.querySelector('.tcard')?.offsetWidth || 380) + 24;
+    const getStep = () => (trail.querySelector('.tcard')?.offsetWidth || 380) + 20;
+    const syncTrailBtns = () => {
+      const maxScroll = Math.max(0, trail.scrollWidth - trail.clientWidth - 4);
+      tPrev.disabled = trail.scrollLeft <= 4;
+      tNext.disabled = trail.scrollLeft >= maxScroll;
+    };
     tNext.addEventListener('click', () => trail.scrollBy({ left: getStep(), behavior: 'smooth' }));
     tPrev.addEventListener('click', () => trail.scrollBy({ left: -getStep(), behavior: 'smooth' }));
+    trail.addEventListener('scroll', syncTrailBtns, { passive: true });
+    window.addEventListener('resize', syncTrailBtns, { passive: true });
+    syncTrailBtns();
   }
 
   /* ============================================================
@@ -249,18 +271,37 @@
   updateWishlistButtons();
 
   /* ============================================================
-     NEWSLETTER FORM SUBMISSION
+     NEWSLETTER FORM SUBMISSION (wired to real digistore_subscribe AJAX)
      ============================================================ */
   const nl = $('#nl');
   if (nl) {
     nl.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = nl.querySelector('input[type="email"]');
-      if (input && input.value) {
-        if (window.digistoreToast) {
-          window.digistoreToast('Thank you for subscribing! Check your inbox soon.', 'fa-circle-check');
-        }
-        input.value = '';
+      const btn = nl.querySelector('[type="submit"]');
+      const email = input ? input.value.trim() : '';
+      if (!email) return;
+      if (window.digistoreData?.ajaxUrl && window.digistoreData?.nonce) {
+        if (btn) btn.disabled = true;
+        const fd = new FormData();
+        fd.append('action', 'digistore_subscribe');
+        fd.append('nonce', window.digistoreData.nonce);
+        fd.append('email', email);
+        fetch(window.digistoreData.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(r => r.json())
+          .then(res => {
+            if (btn) btn.disabled = false;
+            if (res && res.success) {
+              window.digistoreToast?.(res.data?.message || 'Thank you for subscribing!', 'fa-circle-check');
+              if (input) input.value = '';
+            } else {
+              window.digistoreToast?.(res?.data?.message || 'Please enter a valid email address.', 'fa-circle-exclamation');
+            }
+          })
+          .catch(() => {
+            if (btn) btn.disabled = false;
+            window.digistoreToast?.('Could not subscribe right now. Please try again.', 'fa-circle-exclamation');
+          });
       }
     });
   }

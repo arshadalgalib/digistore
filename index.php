@@ -17,11 +17,11 @@ digistore_breadcrumbs();
 <div class="wrap" style="padding-top:24px;padding-bottom:80px">
 	<div class="sec-head rv" style="text-align:left;margin-bottom:40px">
 		<span class="eyebrow"><i class="fa-solid fa-newspaper"></i> <?php esc_html_e( 'Blog & Insights', 'digistore' ); ?></span>
-		<h2><?php esc_html_e( 'Latest Articles & Release Notes', 'digistore' ); ?></h2>
+		<h1><?php esc_html_e( 'Latest Articles & Release Notes', 'digistore' ); ?></h1>
 	</div>
 
-	<div class="content-sidebar-wrap" style="display:grid;grid-template-columns:1fr 340px;gap:48px;align-items:start">
-		<main id="primary" class="site-main">
+	<div class="content-sidebar-wrap">
+		<div id="primary" class="site-main">
 			<?php
 			if ( have_posts() ) :
 				while ( have_posts() ) :
@@ -39,7 +39,7 @@ digistore_breadcrumbs();
 				get_template_part( 'template-parts/content/content-none' );
 			endif;
 			?>
-		</main>
+		</div>
 
 		<aside class="blog-sidebar">
 			<?php if ( is_active_sidebar( 'sidebar-blog' ) ) : ?>

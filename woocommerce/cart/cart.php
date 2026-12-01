@@ -5,7 +5,7 @@
  * Keeps all WooCommerce hooks, nonces and field names intact.
  *
  * @package DigiStore
- * @version 11.3.0
+ * @version 10.1.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -39,7 +39,7 @@ endif;
 			<span><?php esc_html_e( 'Subtotal', 'digistore' ); ?></span>
 		</div>
 
-		<div class="ds-cart__items">
+		<div class="ds-cart__items shop_table shop_table_responsive cart woocommerce-cart-form__contents">
 			<?php do_action( 'woocommerce_before_cart_contents' ); ?>
 			<?php
 			foreach ( WC()->cart->get_cart() as $cart_item_key => $cart_item ) {
@@ -47,14 +47,15 @@ endif;
 				$product_id = apply_filters( 'woocommerce_cart_item_product_id', $cart_item['product_id'], $cart_item, $cart_item_key );
 				if ( $_product && $_product->exists() && $cart_item['quantity'] > 0 && apply_filters( 'woocommerce_cart_item_visible', true, $cart_item, $cart_item_key ) ) {
 					$product_permalink = apply_filters( 'woocommerce_cart_item_permalink', $_product->is_visible() ? $_product->get_permalink( $cart_item ) : '', $cart_item, $cart_item_key );
+					$sold_indiv        = $_product->is_sold_individually();
 					?>
-					<div class="ds-cart__row <?php echo esc_attr( apply_filters( 'woocommerce_cart_item_class', 'cart_item', $cart_item, $cart_item_key ) ); ?>">
-						<div class="ds-cart__remove">
+					<div class="ds-cart__row woocommerce-cart-form__cart-item <?php echo esc_attr( apply_filters( 'woocommerce_cart_item_class', 'cart_item', $cart_item, $cart_item_key ) ); ?>">
+						<div class="ds-cart__remove product-remove">
 							<?php
 							echo apply_filters(
 								'woocommerce_cart_item_remove_link',
 								sprintf(
-									'<a href="%s" class="ds-remove" aria-label="%s" data-product_id="%s" data-product_sku="%s"><i class="fa-solid fa-xmark"></i></a>',
+									'<a href="%s" class="ds-remove remove" aria-label="%s" data-product_id="%s" data-product_sku="%s"><i class="fa-solid fa-xmark"></i></a>',
 									esc_url( wc_get_cart_remove_url( $cart_item_key ) ),
 									esc_attr( sprintf( __( 'Remove %s from cart', 'digistore' ), wp_strip_all_tags( $_product->get_name() ) ) ),
 									esc_attr( $product_id ),
@@ -64,7 +65,7 @@ endif;
 							);
 							?>
 						</div>
-						<div class="ds-cart__media">
+						<div class="ds-cart__media product-thumbnail">
 							<?php
 							$thumbnail = apply_filters( 'woocommerce_cart_item_thumbnail', $_product->get_image( 'digistore-thumb' ), $cart_item, $cart_item_key );
 							if ( $product_permalink ) {
@@ -74,7 +75,7 @@ endif;
 							}
 							?>
 						</div>
-						<div class="ds-cart__info">
+						<div class="ds-cart__info product-name" data-title="<?php esc_attr_e( 'Product', 'digistore' ); ?>">
 							<?php
 							if ( $product_permalink ) {
 								echo wp_kses_post( apply_filters( 'woocommerce_cart_item_name', sprintf( '<a class="ds-cart__name" href="%s">%s</a>', esc_url( $product_permalink ), $_product->get_name() ), $cart_item, $cart_item_key ) );
@@ -83,22 +84,26 @@ endif;
 							}
 							do_action( 'woocommerce_after_cart_item_name', $cart_item, $cart_item_key );
 							echo wc_get_formatted_cart_item_data( $cart_item ); // phpcs:ignore
+							if ( $_product->backorders_require_notification() && $_product->is_on_backorder( $cart_item['quantity'] ) ) {
+								echo wp_kses_post( apply_filters( 'woocommerce_cart_item_backorder_notification', '<p class="backorder_notification">' . esc_html__( 'Available on backorder', 'digistore' ) . '</p>', $product_id ) );
+							}
 							?>
 						</div>
-						<div class="ds-cart__price" data-label="<?php esc_attr_e( 'Price', 'digistore' ); ?>">
+						<div class="ds-cart__price product-price" data-label="<?php esc_attr_e( 'Price', 'digistore' ); ?>" data-title="<?php esc_attr_e( 'Price', 'digistore' ); ?>">
 							<?php echo apply_filters( 'woocommerce_cart_item_price', WC()->cart->get_product_price( $_product ), $cart_item, $cart_item_key ); // phpcs:ignore ?>
 						</div>
-						<div class="ds-cart__qty" data-label="<?php esc_attr_e( 'Quantity', 'digistore' ); ?>">
+						<div class="ds-cart__qty product-quantity" data-label="<?php esc_attr_e( 'Quantity', 'digistore' ); ?>" data-title="<?php esc_attr_e( 'Quantity', 'digistore' ); ?>">
+							<?php if ( $sold_indiv ) : ?>
+								<?php
+								$product_quantity = sprintf( '1 <input type="hidden" name="cart[%s][qty]" value="1" />', esc_attr( $cart_item_key ) );
+								echo '<span class="ds-sold-indiv">' . apply_filters( 'woocommerce_cart_item_quantity', $product_quantity, $cart_item_key, $cart_item ) . '</span>'; // phpcs:ignore
+								?>
+							<?php else : ?>
 							<div class="ds-stepper">
 								<button type="button" class="ds-stepper__btn" data-step="-1" aria-label="<?php esc_attr_e( 'Decrease quantity', 'digistore' ); ?>"><i class="fa-solid fa-minus"></i></button>
 								<?php
-								if ( $_product->is_sold_individually() ) {
-									$min_quantity = 1;
-									$max_quantity = 1;
-								} else {
-									$min_quantity = 0;
-									$max_quantity = $_product->get_max_purchase_quantity();
-								}
+								$min_quantity     = 0;
+								$max_quantity     = $_product->get_max_purchase_quantity();
 								$product_quantity = woocommerce_quantity_input(
 									array(
 										'input_name'   => "cart[{$cart_item_key}][qty]",
@@ -114,8 +119,9 @@ endif;
 								?>
 								<button type="button" class="ds-stepper__btn" data-step="1" aria-label="<?php esc_attr_e( 'Increase quantity', 'digistore' ); ?>"><i class="fa-solid fa-plus"></i></button>
 							</div>
+							<?php endif; ?>
 						</div>
-						<div class="ds-cart__sub" data-label="<?php esc_attr_e( 'Subtotal', 'digistore' ); ?>">
+						<div class="ds-cart__sub product-subtotal" data-label="<?php esc_attr_e( 'Subtotal', 'digistore' ); ?>" data-title="<?php esc_attr_e( 'Subtotal', 'digistore' ); ?>">
 							<?php echo apply_filters( 'woocommerce_cart_item_subtotal', WC()->cart->get_product_subtotal( $_product, $cart_item['quantity'] ), $cart_item, $cart_item_key ); // phpcs:ignore ?>
 						</div>
 					</div>
@@ -126,16 +132,16 @@ endif;
 			<?php do_action( 'woocommerce_cart_contents' ); ?>
 		</div>
 
-		<div class="ds-cart__actions">
+		<div class="ds-cart__actions actions">
 			<?php if ( wc_coupons_enabled() ) : ?>
-				<div class="ds-coupon">
+				<div class="ds-coupon coupon">
 					<label for="coupon_code" class="skip"><?php esc_html_e( 'Coupon code', 'digistore' ); ?></label>
-					<input type="text" name="coupon_code" class="input" id="coupon_code" value="" placeholder="<?php esc_attr_e( 'Coupon code', 'digistore' ); ?>">
-					<button type="submit" class="btn btn--brand" name="apply_coupon" value="<?php esc_attr_e( 'Apply coupon', 'digistore' ); ?>"><?php esc_html_e( 'Apply coupon', 'digistore' ); ?></button>
+					<input type="text" name="coupon_code" class="input input-text" id="coupon_code" value="" placeholder="<?php esc_attr_e( 'Coupon code', 'digistore' ); ?>">
+					<button type="submit" class="btn btn--brand button" name="apply_coupon" value="<?php esc_attr_e( 'Apply coupon', 'digistore' ); ?>"><?php esc_html_e( 'Apply coupon', 'digistore' ); ?></button>
 					<?php do_action( 'woocommerce_cart_coupon' ); ?>
 				</div>
 			<?php endif; ?>
-			<button type="submit" class="btn btn--ghost ds-update-btn" name="update_cart" value="<?php esc_attr_e( 'Update cart', 'digistore' ); ?>"><?php esc_html_e( 'Update cart', 'digistore' ); ?></button>
+			<button type="submit" class="btn btn--ghost ds-update-btn button" name="update_cart" value="<?php esc_attr_e( 'Update cart', 'digistore' ); ?>"><?php esc_html_e( 'Update cart', 'digistore' ); ?></button>
 			<?php do_action( 'woocommerce_cart_actions' ); ?>
 			<?php wp_nonce_field( 'woocommerce-cart', 'woocommerce-cart-nonce' ); ?>
 		</div>
@@ -147,7 +153,14 @@ endif;
 	<div class="ds-cart__side">
 		<?php do_action( 'woocommerce_before_cart_collaterals' ); ?>
 		<div class="cart-collaterals ds-totals-card">
-			<?php do_action( 'woocommerce_cart_collaterals' ); ?>
+			<?php
+			// Prevent duplicate cross-sells inside the sidebar; themed cross-sells render below the cart grid.
+			$removed_cross = remove_action( 'woocommerce_cart_collaterals', 'woocommerce_cross_sell_display' );
+			do_action( 'woocommerce_cart_collaterals' );
+			if ( $removed_cross ) {
+				add_action( 'woocommerce_cart_collaterals', 'woocommerce_cross_sell_display' );
+			}
+			?>
 		</div>
 		<ul class="buybox__trust ds-cart__trust">
 			<li><i class="fa-solid fa-check"></i> <?php esc_html_e( 'Secure 256-bit encrypted checkout', 'digistore' ); ?></li>

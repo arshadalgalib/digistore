@@ -47,7 +47,8 @@ if ( empty( $shots ) ) {
 $shot_count = count( $shots );
 
 /* ---------- Pricing ---------- */
-$currency = function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '$';
+$currency = function_exists( 'digistore_currency_symbol' ) ? digistore_currency_symbol() : '$';
+$decimals = function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2;
 if ( $product ) {
 	if ( $product->is_type( 'variable' ) ) {
 		$prices = $product->get_variation_prices( true );
@@ -88,8 +89,11 @@ $updated_display = function_exists( 'digistore_product_updated' )
 	? digistore_product_updated( $post_id, 'd M Y' )
 	: get_the_modified_date( 'd M Y' );
 $off_pct = ( $on_sale && $reg > $now && $reg > 0 ) ? (int) round( ( 1 - $now / $reg ) * 100 ) : 0;
-$fmt = function( $n ) use ( $currency ) {
-	return $currency . number_format( (float) $n, 0 );
+$fmt = function( $n ) use ( $currency, $decimals ) {
+	if ( function_exists( 'wc_price' ) ) {
+		return html_entity_decode( wp_strip_all_tags( wc_price( (float) $n ) ), ENT_QUOTES, 'UTF-8' );
+	}
+	return $currency . number_format( (float) $n, $decimals );
 };
 
 /* ---------- Meta / options ---------- */
@@ -138,8 +142,7 @@ $in_stock    = ! $product || $product->is_in_stock();
  */
 $use_native_add_to_cart = $product && ! $product->is_type( 'simple' );
 ?>
-<!-- DIGISTORE product/hero.php v1.4.0 -->
-<section class="phero" id="buy" data-id="<?php echo esc_attr( $post_id ); ?>" data-regular-price="<?php echo esc_attr( $now ); ?>" data-currency="<?php echo esc_attr( $currency ); ?>"<?php echo $is_variable ? ' data-variable="1"' : ''; ?><?php echo $is_grouped ? ' data-grouped="1"' : ''; ?>>
+<section class="phero" id="buy" data-id="<?php echo esc_attr( $post_id ); ?>" data-regular-price="<?php echo esc_attr( $now ); ?>" data-currency="<?php echo esc_attr( $currency ); ?>" data-decimals="<?php echo esc_attr( $decimals ); ?>"<?php echo $is_variable ? ' data-variable="1"' : ''; ?><?php echo $is_grouped ? ' data-grouped="1"' : ''; ?>>
 	<?php
 	/**
 	 * Standard WooCommerce hook. Core gallery/sale-flash callbacks are
@@ -241,14 +244,11 @@ $use_native_add_to_cart = $product && ! $product->is_type( 'simple' );
 				?>
 				<div class="buybox__top">
 					<div class="pricerow">
-						<span class="price-now" id="productPrice"><?php echo esc_html( $fmt( $now ) ); ?></span>
-						<?php if ( $on_sale && $reg > $now ) : ?>
-							<span class="price-old" id="productOldPrice"><?php echo esc_html( $fmt( $reg ) ); ?></span>
+						<span class="price-now" id="productPrice"><?php echo $product ? wp_kses_post( $product->get_price_html() ) : esc_html( $fmt( $now ) ); ?></span>
+						<?php if ( $on_sale && $reg > $now && ! $is_variable ) : ?>
 							<span class="price-off"><?php echo esc_html( sprintf( __( 'Save %d%%', 'digistore' ), $off_pct ) ); ?></span>
 						<?php endif; ?>
-						<div class="woocommerce-variation-price" style="display:none"></div>
 					</div>
-					<div class="woocommerce-variation-availability" style="font-size:.82rem;margin-top:8px"></div>
 					<?php if ( $show_deal ) : ?>
 					<div class="deal" data-deal-ends="<?php echo esc_attr( $deal_ts ); ?>">
 						<i class="fa-solid fa-hourglass-half"></i>
@@ -289,6 +289,15 @@ $use_native_add_to_cart = $product && ! $product->is_type( 'simple' );
 
 			<?php else : ?>
 
+				<?php
+				/**
+				 * Standard summary hook — fired OUTSIDE <form class="cart"> so
+				 * extensions that render their own <form> (subscriptions, wishlists,
+				 * quote forms) never produce invalid nested <form> elements.
+				 */
+				do_action( 'woocommerce_single_product_summary' );
+				?>
+
 				<?php do_action( 'woocommerce_before_add_to_cart_form' ); ?>
 				<form class="cart buybox-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', get_permalink() ) ); ?>" data-store="<?php echo $product ? 'wc' : 'local'; ?>">
 					<div class="buybox__top">
@@ -307,17 +316,9 @@ $use_native_add_to_cart = $product && ! $product->is_type( 'simple' );
 						<?php endif; ?>
 					</div>
 
-					<?php
-					/**
-					 * Standard summary hook (see the native branch above).
-					 * Fired inside the form so extension fields are submitted.
-					 */
-					do_action( 'woocommerce_single_product_summary' );
-					?>
-
 					<?php if ( $show_addon ) : ?>
 					<label class="addon">
-						<input type="checkbox" id="supAdd" name="digistore_support_addon" value="1">
+						<input type="checkbox" id="supAdd" name="digistore_support_addon" value="1" data-addon-price="<?php echo esc_attr( $addon_price ); ?>">
 						<div>
 							<h5><?php echo esc_html( $addon_title ); ?> <span style="font-family:'Plus Jakarta Sans';color:var(--text)">+<?php echo esc_html( $fmt( $addon_price ) ); ?></span></h5>
 							<p><?php echo esc_html( $addon_desc ); ?></p>

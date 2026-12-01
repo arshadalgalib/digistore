@@ -341,7 +341,7 @@ function dsr_check_eligibility( $order_id, $item_id, $user_id = 0 ) {
 	$min = (float) dsr_setting( 'min_amount', 0 );
 	$max_cfg = (float) dsr_setting( 'max_amount', 0 );
 	if ( $min > 0 && $max < $min ) {
-		return $fail( 'min_amount', sprintf( __( 'The remaining refundable amount (%s) is below the minimum refund of %s.', 'digistore' ), wc_price( $max ), wc_price( $min ) ) );
+		return $fail( 'min_amount', sprintf( __( 'The remaining refundable amount (%s) is below the minimum refund of %s.', 'digistore' ), dsr_plain_price( $max ), dsr_plain_price( $min ) ) );
 	}
 
 	return array(
@@ -354,6 +354,16 @@ function dsr_check_eligibility( $order_id, $item_id, $user_id = 0 ) {
 		'paid'           => $paid,
 		'max_refundable' => min( $max, $max_cfg > 0 ? $max_cfg : $max ),
 	);
+}
+
+/**
+ * Plain-text formatted price safe for emails, WP_Error messages, confirm dialogs and esc_html().
+ */
+function dsr_plain_price( $amount ) {
+	if ( function_exists( 'wc_price' ) ) {
+		return html_entity_decode( wp_strip_all_tags( wc_price( (float) $amount ) ), ENT_QUOTES, 'UTF-8' );
+	}
+	return function_exists( 'digistore_format_price' ) ? digistore_format_price( $amount ) : number_format( (float) $amount, 2 );
 }
 
 /**
@@ -449,11 +459,11 @@ function dsr_create_request( array $args ) {
 	$max = (float) $check['max_refundable'];
 	$requested = isset( $args['requested_amount'] ) ? round( (float) $args['requested_amount'], wc_get_price_decimals() ) : $max;
 	if ( $requested <= 0 || $requested - $max > 0.0001 ) {
-		return new WP_Error( 'bad_amount', sprintf( __( 'Requested amount must be between %s and %s.', 'digistore' ), wc_price( 0.01 ), wc_price( $max ) ) );
+		return new WP_Error( 'bad_amount', sprintf( __( 'Requested amount must be between %s and %s.', 'digistore' ), dsr_plain_price( 0.01 ), dsr_plain_price( $max ) ) );
 	}
 	$min = (float) dsr_setting( 'min_amount', 0 );
 	if ( $min > 0 && $requested < $min ) {
-		return new WP_Error( 'bad_amount', sprintf( __( 'The minimum refund amount is %s.', 'digistore' ), wc_price( $min ) ) );
+		return new WP_Error( 'bad_amount', sprintf( __( 'The minimum refund amount is %s.', 'digistore' ), dsr_plain_price( $min ) ) );
 	}
 
 	$product_id   = $item->get_product_id();
@@ -708,7 +718,7 @@ function dsr_approve( $request_id, $amount, $actor_id = 0, $response = '' ) {
 	$max = dsr_item_max_refundable( $order, $item );
 	$amount = round( (float) $amount, wc_get_price_decimals() );
 	if ( $amount <= 0 || $amount - $max > 0.0001 ) {
-		return new WP_Error( 'bad_amount', sprintf( __( 'Amount must be between %s and %s (max refundable).', 'digistore' ), wc_price( 0.01 ), wc_price( $max ) ) );
+		return new WP_Error( 'bad_amount', sprintf( __( 'Amount must be between %s and %s (max refundable).', 'digistore' ), dsr_plain_price( 0.01 ), dsr_plain_price( $max ) ) );
 	}
 	if ( ! dsr_setting( 'allow_partial', true ) && $amount < ( (float) $row['requested_amount'] - 0.0001 ) ) {
 		return new WP_Error( 'no_partial', __( 'Partial refunds are disabled. Approve the full requested amount or reject.', 'digistore' ) );
@@ -852,8 +862,9 @@ function dsr_upload_dir() {
 		wp_mkdir_p( $dir );
 	}
 	$htaccess = $dir . '/.htaccess';
-	if ( ! file_exists( $htaccess ) ) {
-		@file_put_contents( $htaccess, "Deny from all\n" );
+	$ht_rules = "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n";
+	if ( ! file_exists( $htaccess ) || false === strpos( (string) @file_get_contents( $htaccess ), 'Require all denied' ) ) {
+		@file_put_contents( $htaccess, $ht_rules );
 	}
 	$index = $dir . '/index.php';
 	if ( ! file_exists( $index ) ) {
@@ -897,10 +908,21 @@ function dsr_attach_files( $request_id, array $files, $uploader_id = 0 ) {
 	}
 	$limit = max( 1, (int) dsr_setting( 'attach_limit', 4 ) );
 	$existing = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . dsr_table( 'attachments' ) . ' WHERE request_id = %d', $request_id ) );
-	$max   = dsr_attach_max_bytes();
+	$max     = dsr_attach_max_bytes();
 	$allowed = dsr_attach_allowed_ext();
-	$dir   = dsr_upload_dir();
+	$dir     = dsr_upload_dir();
 	$attached = 0;
+
+	$all_mimes     = wp_get_mime_types();
+	$allowed_mimes = array();
+	foreach ( $all_mimes as $exts => $mime ) {
+		foreach ( explode( '|', $exts ) as $e ) {
+			if ( in_array( strtolower( $e ), $allowed, true ) ) {
+				$allowed_mimes[ $exts ] = $mime;
+				break;
+			}
+		}
+	}
 
 	foreach ( $files as $file ) {
 		if ( $existing + $attached >= $limit ) {
@@ -918,17 +940,21 @@ function dsr_attach_files( $request_id, array $files, $uploader_id = 0 ) {
 		}
 		$original = sanitize_file_name( $file['name'] ?? '' );
 		// Reject double extensions / executables.
-		if ( '' === $original || preg_match( '/\.(php|phtml|phar|exe|sh|js|html?|svg)\b/i', $original ) ) {
+		if ( '' === $original || preg_match( '/\.(php\d*|phtml|phar|exe|sh|bat|cmd|js|mjs|html?|svg|xml|htaccess)\b/i', $original ) ) {
 			continue;
 		}
-		$check = wp_check_filetype( $original );
-		$ext   = strtolower( $check['ext'] ?? '' );
-		if ( '' === $ext || ! in_array( $ext, $allowed, true ) ) {
+		$check = wp_check_filetype_and_ext( $file['tmp_name'], $original, $allowed_mimes );
+		$ext   = strtolower( (string) ( $check['ext'] ?? '' ) );
+		$mime  = (string) ( $check['type'] ?? '' );
+		if ( '' === $ext || '' === $mime || ! in_array( $ext, $allowed, true ) ) {
 			continue;
 		}
-		$base   = pathinfo( $original, PATHINFO_FILENAME );
-		$base   = '' !== $base ? sanitize_file_name( $base ) : 'file';
-		$stored = sprintf( '%d-%s-%d.%s', $request_id, wp_generate_password( 12, false ), time(), $ext );
+		try {
+			$rand = bin2hex( random_bytes( 10 ) );
+		} catch ( Exception $e ) {
+			$rand = wp_generate_password( 20, false, false );
+		}
+		$stored = sprintf( 'dsr-%d-%s.%s', $request_id, $rand, $ext );
 		$dest   = $dir . '/' . $stored;
 		if ( ! move_uploaded_file( $file['tmp_name'], $dest ) ) {
 			continue;
@@ -940,7 +966,7 @@ function dsr_attach_files( $request_id, array $files, $uploader_id = 0 ) {
 				'request_id'  => $request_id,
 				'file_name'   => $original,
 				'file_path'   => $dest,
-				'mime_type'   => ! empty( $check['type'] ) ? $check['type'] : 'application/octet-stream',
+				'mime_type'   => $mime,
 				'file_size'   => $size,
 				'uploaded_by' => absint( $uploader_id ),
 				'created_at'  => current_time( 'mysql' ),

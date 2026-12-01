@@ -86,14 +86,14 @@ if ( class_exists( 'WooCommerce' ) ) {
 	remove_action( 'woocommerce_before_main_content', 'woocommerce_output_content_wrapper', 10 );
 	remove_action( 'woocommerce_after_main_content', 'woocommerce_output_content_wrapper_end', 10 );
 
-	// Add custom wrappers matching theme container
+	// Add custom wrappers matching theme container (header.php already opens <main id="main">).
 	function digistore_wc_wrapper_start() {
-		echo '<main id="main" class="site-main wrap" style="padding-top:48px;padding-bottom:96px;">';
+		echo '<div class="site-main wrap" style="padding-top:48px;padding-bottom:96px;">';
 	}
 	add_action( 'woocommerce_before_main_content', 'digistore_wc_wrapper_start', 10 );
 
 	function digistore_wc_wrapper_end() {
-		echo '</main>';
+		echo '</div>';
 	}
 	add_action( 'woocommerce_after_main_content', 'digistore_wc_wrapper_end', 10 );
 
@@ -266,9 +266,19 @@ if ( class_exists( 'WooCommerce' ) ) {
 		$op  = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : 'get';
 		if ( $key && WC()->cart ) {
 			$current = WC()->cart->get_cart_item( $key );
-			$qty = is_array( $current ) && isset( $current['quantity'] ) ? (int) $current['quantity'] : 0;
+			$qty     = is_array( $current ) && isset( $current['quantity'] ) ? (int) $current['quantity'] : 0;
+			$prod    = is_array( $current ) && isset( $current['data'] ) && is_object( $current['data'] ) ? $current['data'] : null;
 			if ( 'inc' === $op ) {
-				WC()->cart->set_quantity( $key, $qty + 1 );
+				if ( $prod && $prod->is_sold_individually() ) {
+					$next_qty = 1;
+				} else {
+					$max_qty  = $prod ? (int) $prod->get_max_purchase_quantity() : -1;
+					$next_qty = $qty + 1;
+					if ( $max_qty > 0 ) {
+						$next_qty = min( $max_qty, $next_qty );
+					}
+				}
+				WC()->cart->set_quantity( $key, $next_qty );
 			} elseif ( 'dec' === $op ) {
 				WC()->cart->set_quantity( $key, max( 0, $qty - 1 ) );
 			} elseif ( 'del' === $op ) {
@@ -425,12 +435,15 @@ if ( class_exists( 'WooCommerce' ) ) {
 
 	/**
 	 * Adjust cart price for the support add-on.
+	 * Uses WooCommerce's schedule-aware is_on_sale() and stores an immutable
+	 * base price on the cart item so $0 products never compound across
+	 * repeated calculate_totals() passes.
 	 */
 	function digistore_wc_addon_price( $cart ) {
 		if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
 			return;
 		}
-		foreach ( $cart->get_cart() as $item ) {
+		foreach ( $cart->get_cart() as $cart_key => $item ) {
 			if ( empty( $item['digistore_support_addon'] ) ) {
 				continue;
 			}
@@ -438,25 +451,29 @@ if ( class_exists( 'WooCommerce' ) ) {
 			if ( ! $product || ! $product->exists() ) {
 				continue;
 			}
-			$parent_id = absint( $item['product_id'] );
+			$parent_id     = absint( $item['product_id'] );
 			$addon_allowed = method_exists( $product, 'is_type' ) && $product->is_type( 'simple' ) && ( ! function_exists( 'digistore_ppo_visible' ) || digistore_ppo_visible( 'addon', $parent_id ) );
-			// Sale-aware, re-run-stable base: meta-backed getters only
-			// (never get_price(), which would compound on repeat runs).
-			$regular = method_exists( $product, 'get_regular_price' ) ? (float) $product->get_regular_price() : 0;
-			$sale    = method_exists( $product, 'get_sale_price' ) ? (float) $product->get_sale_price() : 0;
-			if ( $sale > 0 && $regular > 0 && $sale < $regular ) {
-				$base = $sale;
-			} elseif ( $regular > 0 ) {
-				$base = $regular;
+			if ( ! $addon_allowed ) {
+				continue;
+			}
+
+			// Capture immutable base price once per cart item (respecting scheduled sale dates and $0 free products).
+			if ( ! isset( $cart->cart_contents[ $cart_key ]['digistore_base_price'] ) ) {
+				if ( method_exists( $product, 'is_on_sale' ) && $product->is_on_sale() && '' !== (string) $product->get_sale_price() ) {
+					$base = (float) $product->get_sale_price();
+				} elseif ( method_exists( $product, 'get_regular_price' ) && '' !== (string) $product->get_regular_price() ) {
+					$base = (float) $product->get_regular_price();
+				} else {
+					$base = (float) $product->get_price();
+				}
+				$cart->cart_contents[ $cart_key ]['digistore_base_price'] = $base;
 			} else {
-				$base = (float) $product->get_price();
+				$base = (float) $cart->cart_contents[ $cart_key ]['digistore_base_price'];
 			}
-			$extra = 0;
-			if ( $addon_allowed && ! empty( $item['digistore_support_addon'] ) ) {
-				$addon = get_post_meta( $item['product_id'], '_dsp_addon_price', true );
-				$addon = '' !== $addon && null !== $addon ? (float) $addon : (float) get_theme_mod( 'digistore_sp_addon_price', 29 );
-				$extra += max( 0, $addon );
-			}
+
+			$addon = get_post_meta( $item['product_id'], '_dsp_addon_price', true );
+			$addon = '' !== $addon && null !== $addon ? (float) $addon : (float) get_theme_mod( 'digistore_sp_addon_price', 29 );
+			$extra = max( 0.0, $addon );
 			if ( $extra > 0 ) {
 				$product->set_price( $base + $extra );
 			}
@@ -479,13 +496,13 @@ if ( class_exists( 'WooCommerce' ) ) {
 	add_filter( 'woocommerce_get_item_data', 'digistore_wc_item_data', 10, 2 );
 
 	/**
-	 * Persist the add-on flag onto order line items (Woo does not copy
-	 * custom cart keys automatically). Powers thank-you, order details,
-	 * emails and support lookups.
+	 * Persist the add-on flag onto order line items as private meta (leading
+	 * underscore prevents WooCommerce from echoing raw "digistore_support_addon: 1"
+	 * alongside the formatted label).
 	 */
 	function digistore_wc_persist_addon_meta( $item, $cart_item_key, $values, $order ) {
 		if ( ! empty( $values['digistore_support_addon'] ) ) {
-			$item->add_meta_data( 'digistore_support_addon', 1 );
+			$item->add_meta_data( '_digistore_support_addon', 1, true );
 		}
 	}
 	add_action( 'woocommerce_checkout_create_order_line_item', 'digistore_wc_persist_addon_meta', 10, 4 );
@@ -494,8 +511,8 @@ if ( class_exists( 'WooCommerce' ) ) {
 	 * Show the add-on on order lines (thank-you page, account, emails).
 	 */
 	function digistore_wc_order_item_addon( $item_id, $item, $order ) {
-		if ( $item->get_meta( 'digistore_support_addon' ) ) {
-			echo '<br><small>' . esc_html__( 'Extended to 12 months', 'digistore' ) . '</small>';
+		if ( $item->get_meta( '_digistore_support_addon' ) || $item->get_meta( 'digistore_support_addon' ) ) {
+			echo '<br><small>' . esc_html__( 'Support: Extended to 12 months', 'digistore' ) . '</small>';
 		}
 	}
 	add_action( 'woocommerce_order_item_meta_end', 'digistore_wc_order_item_addon', 10, 3 );

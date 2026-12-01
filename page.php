@@ -15,7 +15,7 @@ digistore_breadcrumbs();
 ?>
 
 <div class="wrap" style="padding-top:24px;padding-bottom:80px">
-	<main id="primary" class="site-main" style="max-width:880px;margin:0 auto">
+	<div id="primary" class="site-main" style="max-width:880px;margin:0 auto">
 		<?php
 		while ( have_posts() ) :
 			the_post();
@@ -28,7 +28,7 @@ digistore_breadcrumbs();
 
 		endwhile;
 		?>
-	</main>
+	</div>
 </div>
 
 <?php

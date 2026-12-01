@@ -104,7 +104,7 @@ function dsh_product_owners( $product_id, $limit = 500 ) {
 		return array();
 	}
 
-	$statuses = array_map( 'esc_sql', wc_get_is_paid_statuses() );
+	$statuses = function_exists( 'wc_get_is_paid_statuses' ) ? array_map( 'esc_sql', wc_get_is_paid_statuses() ) : array( 'completed', 'processing' );
 	if ( empty( $statuses ) ) {
 		$statuses = array( 'completed', 'processing' );
 	}
@@ -145,17 +145,19 @@ function dsh_product_owners( $product_id, $limit = 500 ) {
 			LIMIT %d";
 		$params    = array_merge( $post_statuses, array( $product_id, $product_id, $limit * 4 ) );
 		$order_ids = $wpdb->get_col( $wpdb->prepare( $sql, $params ) );
-	} else {
-		// No lookup table: resolve candidate orders through WC_Order_Query.
+	} elseif ( function_exists( 'wc_get_orders' ) ) {
+		// No lookup table: resolve a bounded batch of recent paid orders via WC_Order_Query.
 		$order_ids = wc_get_orders(
 			array(
 				'status'  => $statuses,
-				'limit'   => -1,
+				'limit'   => min( 2000, $limit * 4 ),
 				'return'  => 'ids',
 				'orderby' => 'date',
 				'order'   => 'DESC',
 			)
 		);
+	} else {
+		$order_ids = array();
 	}
 
 	$ids = array();
@@ -237,10 +239,16 @@ add_action( 'manage_product_posts_custom_column', function( $col, $post_id ) {
 		echo esc_html( dsh_version( $post_id ) ?: '—' );
 	} elseif ( 'dsh_health' === $col ) {
 		$h = dsh_get( $post_id );
-		$map = array( 'active' => '✔', 'tested' => '✔', 'secure' => '✔' );
-		$bits = array();
-		$bits[] = ( $h['support_status'] ?? '' ) === 'active' ? __( 'Support active', 'digistore' ) : __( 'Support limited', 'digistore' );
-		$bits[] = sprintf( __( '%s issues', 'digistore' ), absint( $h['known_issues'] ?? 0 ) );
+		$sup_labels = array(
+			'active'  => __( 'Support active', 'digistore' ),
+			'limited' => __( 'Support limited', 'digistore' ),
+			'ended'   => __( 'Support ended', 'digistore' ),
+		);
+		$sup_key = (string) ( $h['support_status'] ?? 'active' );
+		$bits = array(
+			isset( $sup_labels[ $sup_key ] ) ? $sup_labels[ $sup_key ] : $sup_labels['limited'],
+			sprintf( __( '%s issues', 'digistore' ), absint( $h['known_issues'] ?? 0 ) ),
+		);
 		echo esc_html( implode( ' · ', $bits ) );
 	}
 }, 10, 2 );

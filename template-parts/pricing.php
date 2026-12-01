@@ -59,7 +59,7 @@ $fb = array(
 					<h3><?php echo esc_html( $name ); ?></h3>
 					<?php if ( $desc ) : ?><p class="d"><?php echo esc_html( $desc ); ?></p><?php endif; ?>
 					<div class="plan__price">
-						<sup>৳</sup><span class="v" data-m="<?php echo esc_attr( $pm ); ?>" data-y="<?php echo esc_attr( $py ); ?>"><?php echo esc_html( $pm ); ?></span><sub>/mo</sub>
+						<sup><?php echo esc_html( function_exists( 'digistore_currency_symbol' ) ? digistore_currency_symbol() : '$' ); ?></sup><span class="v" data-m="<?php echo esc_attr( $pm ); ?>" data-y="<?php echo esc_attr( $py ); ?>"><?php echo esc_html( $pm ); ?></span><sub>/mo</sub>
 					</div>
 					<div class="plan__bill" data-bill><?php esc_html_e( 'Billed monthly', 'digistore' ); ?></div>
 					<?php if ( ! empty( $lines ) ) : ?>

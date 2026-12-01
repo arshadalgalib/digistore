@@ -80,8 +80,8 @@ function dsr_process_refund( $request_id, $actor_id = 0 ) {
 			sprintf(
 				/* translators: 1: approved, 2: max */
 				__( 'Approved amount (%1$s) exceeds the current refundable amount (%2$s). Re-approve with a lower amount.', 'digistore' ),
-				wc_price( $amount ),
-				wc_price( $max )
+				dsr_plain_price( $amount ),
+				dsr_plain_price( $max )
 			)
 		);
 	}
@@ -95,40 +95,63 @@ function dsr_process_refund( $request_id, $actor_id = 0 ) {
 	);
 	$reason = apply_filters( 'dsr_wc_refund_reason', mb_substr( $reason, 0, 200 ), $row );
 
+	// Automatically refund via the payment gateway (Stripe/PayPal/etc.) when the gateway supports API refunds.
+	$gateway        = function_exists( 'wc_get_payment_gateway_by_order' ) ? wc_get_payment_gateway_by_order( $order ) : false;
+	$refund_payment = (bool) apply_filters( 'dsr_refund_payment_gateway', (bool) ( $gateway && $gateway->supports( 'refunds' ) ), $row, $order );
+
 	$refund_args = array(
-		'order_id' => $order->get_id(),
-		'amount'   => wc_format_decimal( $amount ),
-		'reason'   => $reason,
-		'restock_items' => apply_filters( 'dsr_restock_items', false, $row ),
+		'order_id'       => $order->get_id(),
+		'amount'         => wc_format_decimal( $amount ),
+		'reason'         => $reason,
+		'refund_payment' => $refund_payment,
+		'restock_items'  => apply_filters( 'dsr_restock_items', false, $row ),
 	);
 
-	if ( $is_full ) {
-		// Full item refund: refund remaining qty + line totals so the order
-		// item ledger stays accurate.
-		$qty_total     = max( 1, (int) $item->get_quantity() );
-		$qty_refunded  = method_exists( $order, 'get_qty_refunded_for_item' ) ? abs( (int) $order->get_qty_refunded_for_item( $item->get_id() ) ) : 0;
-		$qty_remaining = max( 0, $qty_total - $qty_refunded );
-		if ( $qty_remaining > 0 ) {
-			$line_remaining = round( (float) $item->get_total() - abs( (float) $order->get_total_refunded_for_item( $item->get_id() ) ), wc_get_price_decimals() );
-			$tax_remaining  = array();
-			if ( method_exists( $order, 'get_tax_refunded_for_item' ) ) {
-				$taxes = $item->get_taxes();
-				$rates = isset( $taxes['total'] ) && is_array( $taxes['total'] ) ? $taxes['total'] : array();
-				foreach ( $rates as $rate_id => $tax_total ) {
-					$ref = (float) $order->get_tax_refunded_for_item( $item->get_id(), $rate_id );
-					$tax_remaining[ $rate_id ] = round( max( 0, (float) $tax_total - abs( $ref ) ), wc_get_price_decimals() );
-				}
-			}
-			$refund_args['line_items'] = array(
-				$item->get_id() => array(
-					'qty'          => $qty_remaining,
-					'refund_total' => wc_format_decimal( max( 0, $line_remaining ) ),
-					'refund_tax'   => array_map( 'wc_format_decimal', array_map( function( $v ) {
-						return max( 0, $v );
-					}, $tax_remaining ) ),
-				),
-			);
+	// Always attach line_items so both full and partial refunds update the item's refunded balance accurately.
+	$decimals       = wc_get_price_decimals();
+	$qty_total      = max( 1, (int) $item->get_quantity() );
+	$qty_refunded   = method_exists( $order, 'get_qty_refunded_for_item' ) ? abs( (int) $order->get_qty_refunded_for_item( $item->get_id() ) ) : 0;
+	$qty_remaining  = max( 0, $qty_total - $qty_refunded );
+	$line_remaining = round( max( 0, (float) $item->get_total() - abs( (float) $order->get_total_refunded_for_item( $item->get_id() ) ) ), $decimals );
+	$tax_remaining  = array();
+	$tax_sum        = 0.0;
+	if ( method_exists( $order, 'get_tax_refunded_for_item' ) ) {
+		$taxes = $item->get_taxes();
+		$rates = isset( $taxes['total'] ) && is_array( $taxes['total'] ) ? $taxes['total'] : array();
+		foreach ( $rates as $rate_id => $tax_total ) {
+			$ref                       = (float) $order->get_tax_refunded_for_item( $item->get_id(), $rate_id );
+			$rem                       = round( max( 0, (float) $tax_total - abs( $ref ) ), $decimals );
+			$tax_remaining[ $rate_id ] = $rem;
+			$tax_sum                  += $rem;
 		}
+	}
+
+	if ( $is_full ) {
+		$refund_args['line_items'] = array(
+			$item->get_id() => array(
+				'qty'          => $qty_remaining,
+				'refund_total' => wc_format_decimal( $line_remaining ),
+				'refund_tax'   => array_map( 'wc_format_decimal', $tax_remaining ),
+			),
+		);
+	} elseif ( $max > 0 ) {
+		// Proportional split between pre-tax line total and tax rates so subtotal + tax == $amount.
+		$ratio          = min( 1.0, $amount / $max );
+		$partial_taxes  = array();
+		$partial_tax_sum = 0.0;
+		foreach ( $tax_remaining as $rate_id => $rem ) {
+			$t                         = round( $rem * $ratio, $decimals );
+			$partial_taxes[ $rate_id ] = wc_format_decimal( $t );
+			$partial_tax_sum          += $t;
+		}
+		$partial_line = round( max( 0, $amount - $partial_tax_sum ), $decimals );
+		$refund_args['line_items'] = array(
+			$item->get_id() => array(
+				'qty'          => 0,
+				'refund_total' => wc_format_decimal( $partial_line ),
+				'refund_tax'   => $partial_taxes,
+			),
+		);
 	}
 
 	$refund = wc_create_refund( apply_filters( 'dsr_wc_refund_args', $refund_args, $row ) );
@@ -166,7 +189,7 @@ function dsr_process_refund( $request_id, $actor_id = 0 ) {
 			/* translators: 1: request number, 2: amount, 3: refund id */
 			__( 'DigiStore refund %1$s processed: %2$s (WC refund #%3$d).', 'digistore' ),
 			$row['number'],
-			wc_price( $actual ),
+			dsr_plain_price( $actual ),
 			$refund->get_id()
 		)
 	);

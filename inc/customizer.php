@@ -45,6 +45,38 @@ if ( ! function_exists( 'digistore_sanitize_url_allow_anchor' ) ) {
 	}
 }
 
+if ( ! function_exists( 'digistore_add_brand_logo_preview_partials' ) ) {
+	function digistore_add_brand_logo_preview_partials( $wp_customize, $setting_id ) {
+		if ( ! isset( $wp_customize->selective_refresh ) ) {
+			return;
+		}
+
+		$partials = array(
+			'mobile' => array(
+				'selector'        => '.mnav .drawer__hd .digistore-brand-logo',
+				'render_callback' => 'digistore_partial_mobile_logo',
+			),
+			'footer' => array(
+				'selector'        => '.ftr__about .digistore-brand-logo',
+				'render_callback' => 'digistore_partial_footer_logo',
+			),
+		);
+
+		foreach ( $partials as $location => $partial ) {
+			$wp_customize->selective_refresh->add_partial(
+				$setting_id . '_' . $location,
+				array_merge(
+					$partial,
+					array(
+						'settings'             => array( $setting_id ),
+						'container_inclusive' => true,
+					)
+				)
+			);
+		}
+	}
+}
+
 /**
  * Small helper to register a setting + control in one call.
  *
@@ -71,7 +103,7 @@ if ( ! function_exists( 'digistore_add' ) ) {
 			array(
 				'default'           => $default,
 				'sanitize_callback' => $sanitize,
-				'transport'         => 'refresh',
+				'transport'         => ( 0 === strpos( $id, 'digistore_header_logo' ) && isset( $wp_customize->selective_refresh ) ) ? 'postMessage' : 'refresh',
 			)
 		);
 
@@ -91,6 +123,9 @@ if ( ! function_exists( 'digistore_add' ) ) {
 				'selector'        => $partial['selector'],
 				'render_callback' => $partial['render_callback'],
 			) );
+		}
+		if ( 0 === strpos( $id, 'digistore_header_logo' ) ) {
+			digistore_add_brand_logo_preview_partials( $wp_customize, $id );
 		}
 	}
 }
@@ -131,6 +166,132 @@ if ( ! function_exists( 'digistore_customize_register' ) ) {
 	digistore_add( $wp_customize, 'digistore_announce_badge', 's_header_announce', __( 'Announcement Badge Text', 'digistore' ), 'text', 'NEW', 'sanitize_text_field', array( 'requires' => 'digistore_announce_enable' ) );
 	digistore_add( $wp_customize, 'digistore_announce_text', 's_header_announce', __( 'Announcement Message', 'digistore' ), 'textarea', 'Mega Bundle Sale — Save up to 45% on all themes, scripts & templates. Code: DIGI45', 'digistore_sanitize_html', array( 'requires' => 'digistore_announce_enable', 'partial' => array( 'selector' => '.announce__in', 'render_callback' => 'digistore_partial_announce' ) ) );
 	digistore_add( $wp_customize, 'digistore_announce_url', 's_header_announce', __( 'Announcement Link URL (whole bar clickable, empty = no link)', 'digistore' ), 'url', '', 'digistore_sanitize_url_allow_anchor', array( 'requires' => 'digistore_announce_enable' ) );
+
+	if ( $wp_customize->get_section( 's_header_main' ) ) {
+		$wp_customize->add_setting(
+			'digistore_header_logo',
+			array(
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+				'transport'         => isset( $wp_customize->selective_refresh ) ? 'postMessage' : 'refresh',
+			)
+		);
+		$wp_customize->add_control(
+			new WP_Customize_Media_Control(
+				$wp_customize,
+				'digistore_header_logo',
+				array(
+					'label'       => __( 'Header Logo Image', 'digistore' ),
+					'description' => __( 'Upload a custom logo for the header, mobile drawer, footer, and WordPress core custom-logo output (PNG, WebP, JPG, or SVG). The size controls below are enforced consistently. Overrides Site Identity logo when set.', 'digistore' ),
+					'section'     => 's_header_main',
+					'mime_type'   => 'image',
+				)
+			)
+		);
+		if ( isset( $wp_customize->selective_refresh ) ) {
+			$wp_customize->selective_refresh->add_partial(
+				'digistore_header_logo',
+				array(
+					'selector'        => '.hdr__brand',
+					'render_callback' => 'digistore_partial_header_logo',
+				)
+			);
+			digistore_add_brand_logo_preview_partials( $wp_customize, 'digistore_header_logo' );
+			if ( $wp_customize->get_setting( 'custom_logo' ) ) {
+				digistore_add_brand_logo_preview_partials( $wp_customize, 'custom_logo' );
+			}
+		}
+	}
+	digistore_add(
+		$wp_customize,
+		'digistore_header_logo_height',
+		's_header_main',
+		__( 'Logo Height — Desktop (px)', 'digistore' ),
+		'number',
+		40,
+		'absint',
+		array(
+			'input_attrs' => array(
+				'min'  => 20,
+				'max'  => 80,
+				'step' => 2,
+			),
+			'partial'     => array(
+				'selector'        => '.hdr__brand',
+				'render_callback' => 'digistore_partial_header_logo',
+			),
+		)
+	);
+	digistore_add(
+		$wp_customize,
+		'digistore_header_logo_height_mobile',
+		's_header_main',
+		__( 'Logo Height — Mobile (px)', 'digistore' ),
+		'number',
+		32,
+		'absint',
+		array(
+			'input_attrs' => array(
+				'min'  => 18,
+				'max'  => 60,
+				'step' => 2,
+			),
+			'partial'     => array(
+				'selector'        => '.hdr__brand',
+				'render_callback' => 'digistore_partial_header_logo',
+			),
+		)
+	);
+	digistore_add(
+		$wp_customize,
+		'digistore_header_logo_max_width',
+		's_header_main',
+		__( 'Logo Max Width (px)', 'digistore' ),
+		'number',
+		200,
+		'absint',
+		array(
+			'input_attrs' => array(
+				'min'  => 80,
+				'max'  => 360,
+				'step' => 10,
+			),
+			'partial'     => array(
+				'selector'        => '.hdr__brand',
+				'render_callback' => 'digistore_partial_header_logo',
+			),
+		)
+	);
+	digistore_add(
+		$wp_customize,
+		'digistore_header_logo_text',
+		's_header_main',
+		__( 'Brand Name Text (fallback when no logo image, or beside icon)', 'digistore' ),
+		'text',
+		'',
+		'sanitize_text_field',
+		array(
+			'partial' => array(
+				'selector'        => '.hdr__brand',
+				'render_callback' => 'digistore_partial_header_logo',
+			),
+		)
+	);
+	digistore_add(
+		$wp_customize,
+		'digistore_header_logo_show_title',
+		's_header_main',
+		__( 'Show Brand Text Next to Logo Image', 'digistore' ),
+		'checkbox',
+		false,
+		'digistore_sanitize_checkbox',
+		array(
+			'partial' => array(
+				'selector'        => '.hdr__brand',
+				'render_callback' => 'digistore_partial_header_logo',
+			),
+		)
+	);
 
 	digistore_add( $wp_customize, 'digistore_header_sticky', 's_header_main', __( 'Enable Sticky Header on Scroll', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
 	digistore_add( $wp_customize, 'digistore_header_search', 's_header_main', __( 'Show Search Button', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
@@ -449,7 +610,70 @@ if ( ! function_exists( 'digistore_customize_register' ) ) {
 	digistore_add( $wp_customize, 'digistore_social_ig', 's_footer_social', __( 'Instagram URL', 'digistore' ), 'text', '#', 'digistore_sanitize_url_allow_anchor' );
 	digistore_add( $wp_customize, 'digistore_social_li', 's_footer_social', __( 'LinkedIn URL', 'digistore' ), 'text', '#', 'digistore_sanitize_url_allow_anchor' );
 	digistore_add( $wp_customize, 'digistore_social_yt', 's_footer_social', __( 'YouTube URL', 'digistore' ), 'text', '#', 'digistore_sanitize_url_allow_anchor' );
-	digistore_add( $wp_customize, 'digistore_footer_payments', 's_footer_extras', __( 'Show Payment Icons', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
+	digistore_add( $wp_customize, 'digistore_footer_payments', 's_footer_extras', __( 'Show Payment Icons / Image', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox', array( 'partial' => array( 'selector' => '.ftr__payments', 'render_callback' => 'digistore_partial_footer_payments' ) ) );
+	if ( $wp_customize->get_section( 's_footer_extras' ) ) {
+		$wp_customize->add_setting(
+			'digistore_footer_payment_image',
+			array(
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+				'transport'         => 'refresh',
+			)
+		);
+		$wp_customize->add_control(
+			new WP_Customize_Media_Control(
+				$wp_customize,
+				'digistore_footer_payment_image',
+				array(
+					'label'           => __( 'Custom Payment Methods Image', 'digistore' ),
+					'description'     => __( 'Upload a custom payment badges strip (PNG, WebP, JPG, or SVG). Replaces the default payment icons when set.', 'digistore' ),
+					'section'         => 's_footer_extras',
+					'mime_type'       => 'image',
+					'active_callback' => digistore_active_if( 'digistore_footer_payments' ),
+				)
+			)
+		);
+		if ( isset( $wp_customize->selective_refresh ) ) {
+			$wp_customize->selective_refresh->add_partial(
+				'digistore_footer_payment_image',
+				array(
+					'selector'        => '.ftr__payments',
+					'render_callback' => 'digistore_partial_footer_payments',
+				)
+			);
+		}
+	}
+	digistore_add(
+		$wp_customize,
+		'digistore_footer_payment_image_height',
+		's_footer_extras',
+		__( 'Payment Image Max Height (px)', 'digistore' ),
+		'number',
+		32,
+		'absint',
+		array(
+			'requires'    => 'digistore_footer_payments',
+			'input_attrs' => array(
+				'min'  => 18,
+				'max'  => 96,
+				'step' => 2,
+			),
+			'partial'     => array(
+				'selector'        => '.ftr__payments',
+				'render_callback' => 'digistore_partial_footer_payments',
+			),
+		)
+	);
+	digistore_add(
+		$wp_customize,
+		'digistore_footer_payment_image_alt',
+		's_footer_extras',
+		__( 'Payment Image Alt Text', 'digistore' ),
+		'text',
+		__( 'Accepted payment methods', 'digistore' ),
+		'sanitize_text_field',
+		array( 'requires' => 'digistore_footer_payments' )
+	);
 	digistore_add( $wp_customize, 'digistore_footer_totop', 's_footer_extras', __( 'Show Back-to-Top Button', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
 
 	/* ================================================================
@@ -492,20 +716,16 @@ if ( ! function_exists( 'digistore_customize_register' ) ) {
 	 * SECTION: Checkout Page
 	 * ================================================================ */
 	digistore_add( $wp_customize, 'digistore_co_page_title', 's_woo_checkout', __( 'Page heading (empty = hide)', 'digistore' ), 'text', '', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_indicator', 's_woo_checkout', __( 'Show step indicator', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
-	digistore_add( $wp_customize, 'digistore_co_step1', 's_woo_checkout', __( 'Step 1 label', 'digistore' ), 'text', 'Information', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_step2', 's_woo_checkout', __( 'Step 2 label', 'digistore' ), 'text', 'Payment', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_step3', 's_woo_checkout', __( 'Step 3 label', 'digistore' ), 'text', 'Review', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_contact_title', 's_woo_checkout', __( 'Contact block: title', 'digistore' ), 'text', 'Contact information', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_contact_title', 's_woo_checkout', __( 'Contact block: title', 'digistore' ), 'text', 'Contact and billing details', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_contact_sub', 's_woo_checkout', __( 'Contact block: subtitle', 'digistore' ), 'text', "We'll send your receipt and download link here", 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_ship_title', 's_woo_checkout', __( 'Shipping block: title', 'digistore' ), 'text', 'Shipping address', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_ship_sub', 's_woo_checkout', __( 'Shipping block: subtitle', 'digistore' ), 'text', 'Where should we send physical items?', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_pay_title', 's_woo_checkout', __( 'Payment block: title', 'digistore' ), 'text', 'Payment method', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_pay_sub', 's_woo_checkout', __( 'Payment block: subtitle', 'digistore' ), 'text', 'All transactions are encrypted and secure', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_pay_title', 's_woo_checkout', __( 'Review and payment block: title', 'digistore' ), 'text', 'Review and payment', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_pay_sub', 's_woo_checkout', __( 'Review and payment block: subtitle', 'digistore' ), 'text', 'Review your order, choose a payment method, and place your order securely.', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_coupon', 's_woo_checkout', __( 'Show discount code block', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
-	digistore_add( $wp_customize, 'digistore_co_coupon_title', 's_woo_checkout', __( 'Coupon block: title', 'digistore' ), 'text', 'Discount code', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_review_title', 's_woo_checkout', __( 'Review block: title', 'digistore' ), 'text', 'Review your order', 'sanitize_text_field' );
-	digistore_add( $wp_customize, 'digistore_co_review_sub', 's_woo_checkout', __( 'Review block: subtitle', 'digistore' ), 'text', 'Please double-check everything before placing your order', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_coupon_title', 's_woo_checkout', __( 'Coupon form accessible label', 'digistore' ), 'text', 'Discount code', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_review_title', 's_woo_checkout', __( 'Order review heading', 'digistore' ), 'text', 'Your order', 'sanitize_text_field' );
+	digistore_add( $wp_customize, 'digistore_co_review_sub', 's_woo_checkout', __( 'Order review helper text', 'digistore' ), 'text', 'Your total updates automatically if you change your details or apply a coupon.', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_sum_title', 's_woo_checkout', __( 'Summary: title', 'digistore' ), 'text', 'Order summary', 'sanitize_text_field' );
 	digistore_add( $wp_customize, 'digistore_co_trust', 's_woo_checkout', __( 'Summary: trust bullets (one per line)', 'digistore' ), 'textarea', "Instant download after payment\nLifetime free updates included\n30-day money-back guarantee\nSecure 256-bit SSL encryption\n24/7 human support", 'digistore_sanitize_textarea' );
 	digistore_add( $wp_customize, 'digistore_co_powered', 's_woo_checkout', __( 'Show payments-secured line', 'digistore' ), 'checkbox', true, 'digistore_sanitize_checkbox' );
@@ -679,6 +899,154 @@ if ( ! function_exists( 'digistore_partial_copyright' ) ) {
 	}
 }
 
+if ( ! function_exists( 'digistore_render_footer_payments' ) ) {
+	function digistore_render_footer_payments() {
+		if ( ! get_theme_mod( 'digistore_footer_payments', true ) ) {
+			return;
+		}
+		$pay_img = get_theme_mod( 'digistore_footer_payment_image', 0 );
+		$pay_h   = absint( get_theme_mod( 'digistore_footer_payment_image_height', 32 ) );
+		$pay_h   = max( 18, min( 96, $pay_h ? $pay_h : 32 ) );
+		$pay_alt = trim( (string) get_theme_mod( 'digistore_footer_payment_image_alt', __( 'Accepted payment methods', 'digistore' ) ) );
+		if ( '' === $pay_alt ) {
+			$pay_alt = __( 'Accepted payment methods', 'digistore' );
+		}
+
+		$img_html = '';
+		if ( is_numeric( $pay_img ) && (int) $pay_img > 0 ) {
+			$img_html = wp_get_attachment_image(
+				(int) $pay_img,
+				'full',
+				false,
+				array(
+					'class'   => 'pay-icons__img',
+					'alt'     => $pay_alt,
+					'loading' => 'lazy',
+				)
+			);
+		} elseif ( is_string( $pay_img ) && '' !== trim( $pay_img ) ) {
+			$img_html = '<img class="pay-icons__img" src="' . esc_url( $pay_img ) . '" alt="' . esc_attr( $pay_alt ) . '" loading="lazy">';
+		}
+
+		if ( '' !== $img_html ) {
+			echo '<div class="pay-icons pay-icons--img" style="--pay-h:' . (int) $pay_h . 'px" aria-label="' . esc_attr( $pay_alt ) . '">' . $img_html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_get_attachment_image / esc_url escaped above.
+			return;
+		}
+		?>
+		<div class="pay-icons" aria-label="<?php esc_attr_e( 'Accepted payment methods', 'digistore' ); ?>">
+			<i class="fa-brands fa-cc-visa" title="Visa"></i>
+			<i class="fa-brands fa-cc-mastercard" title="Mastercard"></i>
+			<i class="fa-brands fa-cc-amex" title="American Express"></i>
+			<i class="fa-brands fa-cc-paypal" title="PayPal"></i>
+			<i class="fa-brands fa-cc-apple-pay" title="Apple Pay"></i>
+			<i class="fa-brands fa-bitcoin" title="Crypto"></i>
+		</div>
+		<?php
+	}
+}
+
+if ( ! function_exists( 'digistore_render_brand_logo' ) ) {
+	function digistore_render_brand_logo( $context = 'header' ) {
+		$contexts = array( 'header', 'mobile', 'footer' );
+		$context  = in_array( $context, $contexts, true ) ? $context : 'header';
+		$logo_id  = absint( get_theme_mod( 'digistore_header_logo', 0 ) );
+		if ( ! $logo_id ) {
+			$logo_id = absint( get_theme_mod( 'custom_logo', 0 ) );
+		}
+
+		$logo_h   = absint( get_theme_mod( 'digistore_header_logo_height', 40 ) );
+		$logo_h   = max( 20, min( 80, $logo_h ? $logo_h : 40 ) );
+		$logo_hm  = absint( get_theme_mod( 'digistore_header_logo_height_mobile', 32 ) );
+		$logo_hm  = max( 18, min( 60, $logo_hm ? $logo_hm : 32 ) );
+		$logo_mw  = absint( get_theme_mod( 'digistore_header_logo_max_width', 200 ) );
+		$logo_mw  = max( 80, min( 360, $logo_mw ? $logo_mw : 200 ) );
+		$txt      = trim( (string) get_theme_mod( 'digistore_header_logo_text', '' ) );
+		$show_txt = (bool) get_theme_mod( 'digistore_header_logo_show_title', false );
+		$site_alt = '' !== $txt ? $txt : get_bloginfo( 'name', 'display' );
+		if ( '' === $site_alt ) {
+			$site_alt = 'DigiStore';
+		}
+
+		$img_html = '';
+		if ( $logo_id > 0 ) {
+			$img_args = array(
+				'class'    => 'custom-logo logo__img digistore-brand-logo__image',
+				'alt'      => $site_alt,
+				'decoding' => 'async',
+			);
+			if ( 'header' === $context ) {
+				$img_args['fetchpriority'] = 'high';
+			} else {
+				$img_args['loading'] = 'lazy';
+			}
+			$img_html = wp_get_attachment_image( $logo_id, 'full', false, $img_args );
+		}
+
+		if ( '' !== $img_html ) {
+			$style_vars    = '--logo-h:' . (int) $logo_h . 'px;--logo-h-m:' . (int) $logo_hm . 'px;--logo-maxw:' . (int) $logo_mw . 'px';
+			$brand_classes = 'logo logo--img custom-logo-link digistore-brand-logo digistore-brand-logo--' . $context;
+			echo '<a href="' . esc_url( home_url( '/' ) ) . '" class="' . esc_attr( $brand_classes ) . '" rel="home" style="' . esc_attr( $style_vars ) . '">';
+			echo $img_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by wp_get_attachment_image().
+			if ( $show_txt ) {
+				echo '<span class="logo__txt">' . esc_html( $site_alt ) . '</span>';
+			}
+			echo '</a>';
+			return;
+		}
+
+		$brand_classes = 'logo digistore-brand-logo digistore-brand-logo--' . $context;
+		echo '<a href="' . esc_url( home_url( '/' ) ) . '" class="' . esc_attr( $brand_classes ) . '" rel="home">';
+		echo '<span class="logo__mark" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>';
+		if ( '' !== $txt ) {
+			echo '<span class="logo__txt">' . esc_html( $txt ) . '</span>';
+		} else {
+			echo 'Digi<em>Store</em>';
+		}
+		echo '</a>';
+	}
+}
+
+if ( ! function_exists( 'digistore_partial_header_logo' ) ) {
+	function digistore_partial_header_logo() {
+		digistore_render_brand_logo( 'header' );
+	}
+}
+
+if ( ! function_exists( 'digistore_partial_mobile_logo' ) ) {
+	function digistore_partial_mobile_logo() {
+		digistore_render_brand_logo( 'mobile' );
+	}
+}
+
+if ( ! function_exists( 'digistore_partial_footer_logo' ) ) {
+	function digistore_partial_footer_logo() {
+		digistore_render_brand_logo( 'footer' );
+	}
+}
+
+if ( ! function_exists( 'digistore_filter_custom_logo_markup' ) ) {
+	function digistore_filter_custom_logo_markup( $html, $blog_id ) {
+		$logo_id = absint( get_theme_mod( 'digistore_header_logo', 0 ) );
+		if ( ! $logo_id ) {
+			$logo_id = absint( get_theme_mod( 'custom_logo', 0 ) );
+		}
+		if ( ! $logo_id ) {
+			return $html;
+		}
+
+		ob_start();
+		digistore_render_brand_logo( 'header' );
+		return ob_get_clean();
+	}
+}
+add_filter( 'get_custom_logo', 'digistore_filter_custom_logo_markup', 10, 2 );
+
+if ( ! function_exists( 'digistore_partial_footer_payments' ) ) {
+	function digistore_partial_footer_payments() {
+		digistore_render_footer_payments();
+	}
+}
+
 if ( ! function_exists( 'digistore_customizer_css' ) ) {
 	function digistore_customizer_css() {
 	$brand  = get_theme_mod( 'digistore_color_brand', '#6C63F1' );
@@ -697,6 +1065,18 @@ if ( ! function_exists( 'digistore_customizer_css' ) ) {
 	}
 	if ( '#EC4899' !== $pink ) {
 		$css .= '--pink-500:' . esc_attr( $pink ) . ';';
+	}
+	$logo_h  = absint( get_theme_mod( 'digistore_header_logo_height', 40 ) );
+	$logo_hm = absint( get_theme_mod( 'digistore_header_logo_height_mobile', 32 ) );
+	$logo_mw = absint( get_theme_mod( 'digistore_header_logo_max_width', 200 ) );
+	if ( $logo_h >= 20 && $logo_h <= 80 && 40 !== $logo_h ) {
+		$css .= '--logo-h:' . $logo_h . 'px;';
+	}
+	if ( $logo_hm >= 18 && $logo_hm <= 60 && 32 !== $logo_hm ) {
+		$css .= '--logo-h-m:' . $logo_hm . 'px;';
+	}
+	if ( $logo_mw >= 80 && $logo_mw <= 360 && 200 !== $logo_mw ) {
+		$css .= '--logo-maxw:' . $logo_mw . 'px;';
 	}
 
 	// Sticky header toggle — header is sticky by default via core.css.

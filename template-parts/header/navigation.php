@@ -39,14 +39,20 @@ if ( '' !== trim( (string) $cta_url_opt ) ) {
 <header class="hdr<?php echo $sticky ? ' hdr--sticky' : ''; ?>" id="hdr"<?php echo $sticky ? ' data-sticky="1"' : ''; ?>>
 	<div class="wrap hdr__in">
 		<div class="hdr__brand">
-			<?php if ( has_custom_logo() ) : ?>
-				<?php the_custom_logo(); ?>
-			<?php else : ?>
+			<?php
+			if ( function_exists( 'digistore_render_brand_logo' ) ) {
+				digistore_render_brand_logo( 'header' );
+			} elseif ( has_custom_logo() ) {
+				the_custom_logo();
+			} else {
+				?>
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="logo">
 					<span class="logo__mark"><i class="fa-solid fa-bolt"></i></span>
 					Digi<em>Store</em>
 				</a>
-			<?php endif; ?>
+				<?php
+			}
+			?>
 		</div>
 
 		<nav class="nav" aria-label="<?php esc_attr_e( 'Primary', 'digistore' ); ?>">

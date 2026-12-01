@@ -433,7 +433,10 @@ function dsc_dispatch( $id, $offset = 0 ) {
 	$done = $offset + DSC_BATCH >= count( $recipients );
 	if ( $done ) {
 		$wpdb->update( dsc_table(), array( 'status' => 'sent' ), array( 'id' => $id ) );
-		wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id ) );
+		wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id, 0 ) );
+		if ( $offset > 0 ) {
+			wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id, $offset ) );
+		}
 		if ( function_exists( 'dsc_log' ) ) {
 			dsc_log( $id, 'sent', sprintf( __( '%d delivered', 'digistore' ), count( $recipients ) ) );
 		}

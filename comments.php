@@ -18,8 +18,8 @@ if ( post_password_required() ) {
 	<?php if ( have_comments() ) : ?>
 		<h3 class="comments-title">
 			<?php
-			$digistore_comment_count = get_comments_number();
-			if ( '1' === $digistore_comment_count ) {
+			$digistore_comment_count = (int) get_comments_number();
+			if ( 1 === $digistore_comment_count ) {
 				printf(
 					/* translators: 1: title. */
 					esc_html__( 'One response to &ldquo;%1$s&rdquo;', 'digistore' ),
@@ -59,6 +59,7 @@ if ( post_password_required() ) {
 
 	endif; // Check for have_comments().
 
+	$GLOBALS['digistore_comments_tpl'] = true;
 	comment_form(
 		array(
 			'title_reply_before' => '<h3 id="reply-title" class="comment-reply-title">',
@@ -66,5 +67,6 @@ if ( post_password_required() ) {
 			'class_submit'       => 'btn btn--brand',
 		)
 	);
+	$GLOBALS['digistore_comments_tpl'] = false;
 	?>
 </div><!-- #comments -->

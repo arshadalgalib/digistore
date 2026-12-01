@@ -7,7 +7,7 @@
 
 /* -- Gallery -- */
 .gal__stage{position:relative;border-radius:var(--r-xl);overflow:hidden;background:var(--surface-3);aspect-ratio:16/10;box-shadow:var(--sh-3);border:1px solid var(--line)}
-.gal__stage img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s var(--e)}
+.gal__stage img{width:100%;height:100%;object-fit:cover;opacity:1;transition:opacity .35s var(--e)}
 .gal__stage img.is-loaded{opacity:1}
 .gal__zoom{position:absolute;right:14px;bottom:14px;background:rgba(255,255,255,.92);border-color:transparent;box-shadow:var(--sh-2)}
 .gal__arrow{position:absolute;top:50%;translate:0 -50%;background:rgba(255,255,255,.92);border-color:transparent;box-shadow:var(--sh-2);opacity:0;transition:var(--t)}
@@ -58,7 +58,7 @@
 .buybox{position:sticky;top:96px;border:1px solid var(--line);border-radius:var(--r-xl);background:#fff;box-shadow:var(--sh-3);overflow:hidden}
 .buybox__top{padding:24px 24px 20px;background:linear-gradient(180deg,#FBFAFF,#fff)}
 .pricerow{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
-.price-now{font-family:'Plus Jakarta Sans';font-size:2.5rem;font-weight:800;color:var(--text);line-height:1}
+.price-now{font-family:'Plus Jakarta Sans';font-size:2.5rem;font-weight:800;color:var(--text);line-height:1;font-variant-numeric:tabular-nums}
 .price-old{font-size:1rem;color:var(--text-3);text-decoration:line-through;margin-bottom:5px}
 .price-off{background:var(--mint-50);color:var(--mint-600);font-size:.72rem;font-weight:800;padding:4px 11px;border-radius:var(--r-full);margin-bottom:5px}
 .deal{display:flex;align-items:center;gap:10px;margin-top:14px;padding:11px 14px;border-radius:var(--r-sm);background:var(--amber-50);border:1px solid #FBE3B6}
@@ -92,7 +92,7 @@
 .qtybox b{min-width:34px;text-align:center;font-size:.92rem;font-variant-numeric:tabular-nums}
 .total-line{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-top:1px solid var(--line-2);margin-top:4px}
 .total-line span{font-size:.86rem;font-weight:600}
-.total-line strong{font-family:'Plus Jakarta Sans';font-size:1.4rem;color:var(--text)}
+.total-line strong{font-family:'Plus Jakarta Sans';font-size:1.4rem;color:var(--text);font-variant-numeric:tabular-nums}
 .mini-act{display:flex;gap:10px;flex-wrap:wrap}
 .mini-act .btn{flex:1 1 150px}
 .buybox__trust{padding:16px 24px;background:var(--surface-2);border-top:1px solid var(--line-2);display:grid;gap:9px}
@@ -105,7 +105,7 @@
    9. STICKY TAB NAV
    ============================================================ */
 .tabbar{position:sticky;top:calc(var(--hdr) - 1px);z-index:55;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);border-block:1px solid var(--line)}
-.tabbar__in{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;min-height:60px}
+.tabbar__in{display:flex;align-items:center;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-behavior:smooth;scrollbar-width:none;min-height:60px;-webkit-overflow-scrolling:touch}
 .tabbar__in::-webkit-scrollbar{display:none}
 .tlink{padding:10px 18px;border-radius:var(--r-full);font-size:.88rem;font-weight:600;color:var(--text-2);white-space:nowrap;transition:var(--t)}
 .tlink:hover{background:var(--surface-2);color:var(--brand-600)}
@@ -130,8 +130,8 @@
 .prose strong{color:var(--text)}
 
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
-.fbox{padding:22px;border:1px solid var(--line);border-radius:var(--r);background:#fff;transition:var(--t)}
-.fbox:hover{transform:translateY(-4px);box-shadow:var(--sh-3);border-color:transparent}
+.fbox{padding:22px;border:1px solid var(--line);border-radius:var(--r);background:#fff;transition:transform .28s var(--e-spring),box-shadow .28s var(--e),border-color var(--t)}
+@media(hover:hover){.fbox:hover{transform:translateY(-3px);box-shadow:var(--sh-3);border-color:var(--brand-200)}}
 .fbox i{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:1rem;margin-bottom:14px}
 .fbox h4{font-size:.95rem;margin-bottom:5px}
 .fbox p{font-size:.83rem;color:var(--text-3);line-height:1.6}
@@ -235,13 +235,13 @@
 .product{overflow:hidden;display:flex;flex-direction:column}
 .product:hover{transform:translateY(-4px);box-shadow:var(--sh-3);border-color:var(--line)}
 .product__media{position:relative;aspect-ratio:16/10;overflow:hidden;background:linear-gradient(115deg,#EEF0F8,#F7F8FC)}
-.product__media img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s var(--e),transform .55s var(--e)}
+.product__media img{width:100%;height:100%;object-fit:cover;opacity:1;transition:opacity .35s var(--e),transform .55s var(--e)}
 .product__media img.is-loaded{opacity:1}
 .product:hover .product__media img{transform:scale(1.04)}
 .badge{position:absolute;top:13px;left:13px;padding:5px 12px;border-radius:var(--r-full);font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;backdrop-filter:blur(6px);box-shadow:var(--sh-1)}
 .badge--hot{background:#FF5B5B}.badge--new{background:var(--mint-500)}
 .badge--sale{background:var(--brand-600)}.badge--top{background:var(--amber-500);color:#4A3200}
-.icon-btn.wish{position:absolute;top:11px;right:11px;width:36px;height:36px;min-height:0;background:rgba(255,255,255,.92);border-color:transparent;box-shadow:var(--sh-1);opacity:.96}
+.icon-btn.wish{position:absolute;top:10px;right:10px;width:40px;height:40px;min-height:0;background:rgba(255,255,255,.94);border-color:transparent;box-shadow:var(--sh-1);opacity:.96}
 .wish:hover{opacity:1;transform:scale(1.08)}
 .wish.on{color:var(--pink-500);background:var(--pink-50)}
 .wish:focus-visible{outline:2px solid var(--brand-500);outline-offset:2px}
@@ -406,9 +406,9 @@ body:has(.mbar.on) .totop{bottom:calc(80px + env(safe-area-inset-bottom))}
 .qtyrow .quantity{display:inline-flex;margin-left:auto}
 .qtyrow .quantity input.qty{width:64px;text-align:center;border:1px solid var(--line);border-radius:var(--r-full);min-height:40px;font-weight:700;font-size:.92rem;color:var(--text)}
 
-/* Button loading state (AJAX add-to-cart) */
-.btn.is-loading{position:relative;pointer-events:none;opacity:.75}
-.btn.is-loading::after{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:ds-spin .7s linear infinite}
+/* Button loading state (AJAX add-to-cart; skip pseudo-spinner if icon spinner already present) */
+.btn.is-loading{position:relative;pointer-events:none;opacity:.82}
+.btn.is-loading:not(:has(> i.fa-circle-notch))::after{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:ds-spin .7s linear infinite}
 @keyframes ds-spin{to{transform:rotate(360deg)}}
 
 /* WC tag list rendered as pills */
@@ -422,8 +422,8 @@ body:has(.mbar.on) .totop{bottom:calc(80px + env(safe-area-inset-bottom))}
 .comment-list .comment{padding:24px;border:1px solid var(--line);border-radius:var(--r);background:#fff;margin-bottom:16px}
 .comment-list .comment .avatar{border-radius:50%}
 #review_form .comment-form-rating .stars a{color:var(--amber-500)}
-#review_form input,#review_form textarea{width:100%;padding:12px 15px;border:1.5px solid var(--line);border-radius:var(--r-xs);font-size:.9rem}
-#review_form input:focus,#review_form textarea:focus{border-color:var(--brand-500);outline:none}
+#review_form input,#review_form textarea{width:100%;padding:12px 15px;border:1.5px solid var(--line);border-radius:var(--r-xs);font-size:.9rem;transition:border-color var(--t),box-shadow var(--t)}
+#review_form input:focus,#review_form textarea:focus{border-color:var(--brand-500);outline:none;box-shadow:0 0 0 4px rgba(108,99,241,.09)}
 #review_form .form-submit{margin-top:14px}
 #review_form #submit{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 30px;border-radius:var(--r-full);background:var(--g-brand);color:#fff;border:0;font-weight:600;font-size:.94rem;cursor:pointer;box-shadow:var(--sh-brand);transition:transform var(--t),box-shadow var(--t)}
 #review_form #submit:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(108,99,241,.36)}

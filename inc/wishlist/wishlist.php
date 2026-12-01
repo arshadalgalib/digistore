@@ -101,7 +101,7 @@ function dsw_merge_flat( $user_id ) {
 function dsw_add( $user_id, $product_id, $col = 'default' ) {
 	$user_id    = absint( $user_id );
 	$product_id = absint( $product_id );
-	if ( ! $user_id || ! $product_id || 'product' !== get_post_type( $product_id ) ) {
+	if ( ! $user_id || ! $product_id || 'product' !== get_post_type( $product_id ) || 'publish' !== get_post_status( $product_id ) ) {
 		return false;
 	}
 	$cols = dsw_cols( $user_id );
@@ -269,21 +269,21 @@ add_action( 'template_redirect', function() {
 	nocache_headers();
 	get_header();
 	?>
-	<main class="wrap" style="padding:48px 0 96px;max-width:1100px">
+	<div class="wrap dsw-shared" style="padding:48px 0 96px;max-width:1100px">
 		<p class="eyebrow"><?php esc_html_e( 'Shared wishlist', 'digistore' ); ?></p>
 		<h1><?php echo esc_html( $cols[ $cid ]['name'] ); ?></h1>
 		<p style="color:var(--text-2)"><?php echo esc_html( $owner ? sprintf( __( 'Curated by %s · %d items', 'digistore' ), $owner->display_name, count( $ids ) ) : '' ); ?></p>
 		<div class="wgrid">
 			<?php
 			foreach ( $ids as $pid ) {
-				echo function_exists( 'digistore_wishlist_card_html' ) ? digistore_wishlist_card_html( $pid ) : ''; // phpcs:ignore
+				echo function_exists( 'digistore_wishlist_card_html' ) ? digistore_wishlist_card_html( $pid, true ) : ''; // phpcs:ignore
 			}
 			if ( empty( $ids ) ) {
 				echo '<p>' . esc_html__( 'This collection is empty.', 'digistore' ) . '</p>';
 			}
 			?>
 		</div>
-	</main>
+	</div>
 	<?php
 	get_footer();
 	exit;
@@ -351,16 +351,18 @@ function dsw_check_alerts( $user_id ) {
 		if ( false === $live ) {
 			continue;
 		}
-		$product = wc_get_product( $pid );
+		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $pid ) : null;
 		$url     = get_permalink( $pid );
 		if ( $live['price'] < (float) ( $old['price'] ?? 0 ) - 0.0001 ) {
 			$drop = (float) ( $old['price'] ?? 0 ) - $live['price'];
 			if ( $drop >= $min_drop ) {
+				$now_txt = function_exists( 'wc_price' ) ? html_entity_decode( wp_strip_all_tags( wc_price( $live['price'] ) ), ENT_QUOTES, 'UTF-8' ) : digistore_format_price( $live['price'] );
+				$was_txt = function_exists( 'wc_price' ) ? html_entity_decode( wp_strip_all_tags( wc_price( (float) ( $old['price'] ?? 0 ) ) ), ENT_QUOTES, 'UTF-8' ) : digistore_format_price( (float) ( $old['price'] ?? 0 ) );
 				dsn_notify(
 					$user_id,
 					'wishlist',
 					sprintf( __( 'Price drop: %s', 'digistore' ), $product ? $product->get_name() : get_the_title( $pid ) ),
-					sprintf( __( 'Now %s (was %s).', 'digistore' ), wp_strip_all_tags( wc_price( $live['price'] ) ), wp_strip_all_tags( wc_price( (float) ( $old['price'] ?? 0 ) ) ) ),
+					sprintf( __( 'Now %s (was %s).', 'digistore' ), $now_txt, $was_txt ),
 					array( 'object_type' => 'product', 'object_id' => $pid, 'action_url' => $url )
 				);
 				$alerts++;
@@ -493,6 +495,11 @@ add_action( 'wp_ajax_dsw_data', function() {
 	dsw_verify();
 	$uid = get_current_user_id();
 	dsw_merge_flat( $uid );
+	// Capture baseline price snapshot BEFORE dsw_check_alerts() updates it so dropPct is accurate.
+	$snap_before = get_user_meta( $uid, 'digistore_wishlist_prices', true );
+	if ( ! is_array( $snap_before ) ) {
+		$snap_before = array();
+	}
 	dsw_check_alerts( $uid );
 	$cols = dsw_cols( $uid );
 	$out_cols = array();
@@ -516,10 +523,10 @@ add_action( 'wp_ajax_dsw_data', function() {
 		if ( ! $product ) {
 			continue;
 		}
-		$regular = (float) $product->get_regular_price();
-		$price   = (float) $product->get_price();
-		$snap    = get_user_meta( $uid, 'digistore_wishlist_prices', true );
-		$old     = is_array( $snap ) && isset( $snap[ $pid ]['price'] ) ? (float) $snap[ $pid ]['price'] : $price;
+		$regular  = (float) $product->get_regular_price();
+		$price    = (float) $product->get_price();
+		$old      = isset( $snap_before[ $pid ]['price'] ) ? (float) $snap_before[ $pid ]['price'] : $price;
+		$ref_high = max( $old, $product->is_on_sale() ? $regular : 0.0 );
 		$enrich[ $pid ] = array(
 			'title'    => $product->get_name(),
 			'url'      => get_permalink( $pid ),
@@ -528,7 +535,7 @@ add_action( 'wp_ajax_dsw_data', function() {
 			'price'    => $price,
 			'priceHtml'=> $product->get_price_html(),
 			'sale'     => $product->is_on_sale(),
-			'dropPct'  => $old > $price && $old > 0 ? round( ( $old - $price ) / $old * 100 ) : 0,
+			'dropPct'  => $ref_high > $price && $ref_high > 0 ? round( ( $ref_high - $price ) / $ref_high * 100 ) : 0,
 			'rating'   => (float) $product->get_average_rating(),
 			'reviews'  => (int) $product->get_review_count(),
 			'stock'    => $product->is_in_stock(),

@@ -105,7 +105,6 @@ if ( ! function_exists( 'digistore_setup' ) ) :
 		add_theme_support( 'wc-product-gallery-zoom' );
 		add_theme_support( 'wc-product-gallery-lightbox' );
 		add_theme_support( 'wc-product-gallery-slider' );
-		add_theme_support( 'wc-blocks' );
 	}
 endif;
 add_action( 'after_setup_theme', 'digistore_setup' );

@@ -173,9 +173,30 @@ function digistore_product_release_published( $post_id, $version ) {
 		$customer_ids = array_merge( $customer_ids, dsh_product_owners( $post_id ) );
 	}
 	global $wpdb;
-	$like = '%i:' . $post_id . ';%';
-	$wishlist_ids = $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = 'digistore_wishlist' AND meta_value LIKE %s LIMIT 500", $like ) );
-	$customer_ids = array_merge( $customer_ids, array_map( 'absint', (array) $wishlist_ids ) );
+	// 1. Modern wishlist tables (dsw_lists + dsw_items).
+	if ( function_exists( 'dsw_table' ) ) {
+		$lists_t = dsw_table( 'lists' );
+		$items_t = dsw_table( 'items' );
+		$dsw_uids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT l.user_id FROM {$items_t} i INNER JOIN {$lists_t} l ON l.id = i.list_id WHERE i.product_id = %d LIMIT 500",
+				$post_id
+			)
+		);
+		$customer_ids = array_merge( $customer_ids, array_map( 'absint', (array) $dsw_uids ) );
+	}
+	// 2. Legacy serialized digistore_wishlist usermeta (verify exact integer/string ID membership).
+	$like_raw = '%' . $wpdb->esc_like( (string) $post_id ) . '%';
+	$legacy_rows = $wpdb->get_results(
+		$wpdb->prepare( "SELECT user_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = 'digistore_wishlist' AND meta_value LIKE %s LIMIT 500", $like_raw ),
+		ARRAY_A
+	);
+	foreach ( (array) $legacy_rows as $lrow ) {
+		$vals = maybe_unserialize( $lrow['meta_value'] );
+		if ( is_array( $vals ) && in_array( $post_id, array_map( 'absint', $vals ), true ) ) {
+			$customer_ids[] = absint( $lrow['user_id'] );
+		}
+	}
 	$customer_ids = array_values( array_unique( array_filter( array_map( 'absint', $customer_ids ) ) ) );
 
 	if ( function_exists( 'dsn_notify' ) ) {
@@ -262,7 +283,7 @@ function digistore_product_readiness( $post_id ) {
 		}
 	}
 
-	$version = dsh_version( $post_id );
+	$version = function_exists( 'dsh_version' ) ? dsh_version( $post_id ) : (string) get_post_meta( $post_id, '_product_version', true );
 	if ( '' !== $version && ! preg_match( '/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $version ) ) {
 		$warnings[] = __( 'The canonical product version contains unsupported characters.', 'digistore' );
 	}

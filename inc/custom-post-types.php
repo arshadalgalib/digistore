@@ -147,7 +147,7 @@ function digistore_wc_mirror_prices( $product ) {
 function digistore_render_product_metabox( $post ) {
 	wp_nonce_field( 'digistore_save_product_meta', 'digistore_product_meta_nonce' );
 
-	$sym = function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '$';
+	$sym = function_exists( 'digistore_currency_symbol' ) ? digistore_currency_symbol() : '$';
 	$wc_product = digistore_metabox_wc_product( $post->ID );
 
 	if ( $wc_product ) {

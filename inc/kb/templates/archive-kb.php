@@ -100,7 +100,7 @@ $layout = function_exists( 'dkb_layout' ) ? dkb_layout() : 'sidebar-right';
 		</aside>
 		<?php endif; ?>
 
-		<main class="dkb-main">
+		<div class="dkb-main">
 			<?php if ( ! $term && '' === $search_q && ! $filter_product ) : ?>
 				<h2 class="dkb-h2"><?php esc_html_e( 'Browse by category', 'digistore' ); ?></h2>
 				<?php echo do_shortcode( '[digistore_kb_categories]' ); ?>
@@ -204,7 +204,7 @@ $layout = function_exists( 'dkb_layout' ) ? dkb_layout() : 'sidebar-right';
 					<a class="dkb-btn dkb-btn--primary" href="<?php echo esc_url( function_exists( 'dsp_account_url' ) ? dsp_account_url() : home_url( '/my-account/' ) ); ?>"><?php esc_html_e( 'Ask support', 'digistore' ); ?></a>
 				</div>
 			<?php endif; ?>
-		</main>
+		</div>
 	</div>
 </div>
 

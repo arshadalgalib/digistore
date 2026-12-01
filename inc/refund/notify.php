@@ -62,13 +62,13 @@ function dsr_mail_context( $request ) {
 		sprintf( __( 'Order: #%s', 'digistore' ), $request['order_id'] ),
 		sprintf( __( 'Product: %s', 'digistore' ), $product_name ),
 		sprintf( __( 'Status: %s', 'digistore' ), dsr_status_label( $request['status'] ) ),
-		sprintf( __( 'Requested: %s', 'digistore' ), wc_price( (float) $request['requested_amount'] ) ),
+		sprintf( __( 'Requested: %s', 'digistore' ), dsr_plain_price( (float) $request['requested_amount'] ) ),
 	);
 	if ( (float) $request['approved_amount'] > 0 ) {
-		$lines[] = sprintf( __( 'Approved: %s', 'digistore' ), wc_price( (float) $request['approved_amount'] ) );
+		$lines[] = sprintf( __( 'Approved: %s', 'digistore' ), dsr_plain_price( (float) $request['approved_amount'] ) );
 	}
 	if ( (float) $request['refunded_amount'] > 0 ) {
-		$lines[] = sprintf( __( 'Refunded: %s', 'digistore' ), wc_price( (float) $request['refunded_amount'] ) );
+		$lines[] = sprintf( __( 'Refunded: %s', 'digistore' ), dsr_plain_price( (float) $request['refunded_amount'] ) );
 	}
 	if ( ! empty( $request['staff_response'] ) ) {
 		$lines[] = '';

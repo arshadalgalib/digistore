@@ -61,6 +61,7 @@ if ( function_exists( 'wc_print_notices' ) ) {
 			<nav class="pager" data-pager aria-label="<?php esc_attr_e( 'Pagination', 'digistore' ); ?>">
 				<?php echo digistore_shop_pager_html( $query, $state ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</nav>
+			<?php do_action( 'digistore_after_shop_grid' ); ?>
 			<?php do_action( 'woocommerce_after_shop_loop' ); ?>
 		</div>
 	</div>
@@ -85,7 +86,7 @@ if ( function_exists( 'wc_print_notices' ) ) {
 </div>
 
 <?php /* Mobile filter drawer (mirrors rail, AJAX-synced) */ ?>
-<aside class="drawer drawer--left ds-fdrawer" data-fdrawer aria-label="<?php esc_attr_e( 'Filters', 'digistore' ); ?>">
+<aside class="drawer drawer--left ds-fdrawer" data-fdrawer role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Filters', 'digistore' ); ?>">
 	<div class="drawer__hd">
 		<h3><i class="fa-solid fa-sliders" style="color:var(--brand-600);margin-right:8px"></i> <?php esc_html_e( 'Filters', 'digistore' ); ?></h3>
 		<button type="button" class="icon-btn" data-close-fdrawer aria-label="<?php esc_attr_e( 'Close', 'digistore' ); ?>"><i class="fa-solid fa-xmark"></i></button>

@@ -108,7 +108,7 @@ function dkb_ajax_feedback() {
 		'reason'     => $reason,
 		'comment'    => $comment,
 		'ip'         => $ip,
-		'created_at' => current_time( 'mysql' ),
+		'created_at' => current_time( 'mysql', true ),
 	), array( '%d', '%d', '%d', '%s', '%s', '%s', '%s' ) );
 
 	$key = $helpful ? '_dkb_helpful_yes' : '_dkb_helpful_no';

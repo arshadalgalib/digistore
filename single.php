@@ -15,8 +15,8 @@ digistore_breadcrumbs();
 ?>
 
 <div class="wrap" style="padding-top:24px;padding-bottom:80px">
-	<div class="content-sidebar-wrap" style="display:grid;grid-template-columns:1fr 340px;gap:48px;align-items:start">
-		<main id="primary" class="site-main">
+	<div class="content-sidebar-wrap">
+		<div id="primary" class="site-main">
 			<?php
 			while ( have_posts() ) :
 				the_post();
@@ -36,7 +36,7 @@ digistore_breadcrumbs();
 
 			endwhile;
 			?>
-		</main>
+		</div>
 
 		<aside class="blog-sidebar">
 			<?php if ( is_active_sidebar( 'sidebar-blog' ) ) : ?>

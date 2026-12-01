@@ -74,9 +74,10 @@ add_action( 'wp_ajax_dsc_product_search', function() {
 			if ( ! $p ) {
 				continue;
 			}
+			$price_plain = $p->get_price() !== '' ? html_entity_decode( wp_strip_all_tags( wc_price( $p->get_price() ) ), ENT_QUOTES, 'UTF-8' ) : '';
 			$out[] = array(
 				'id'    => (int) $pid,
-				'label' => $p->get_name() . ' (#' . $pid . ( $p->get_price() ? ' · ' . wp_strip_all_tags( wc_price( $p->get_price() ) ) : '' ) . ')',
+				'label' => $p->get_name() . ' (#' . $pid . ( '' !== $price_plain ? ' · ' . $price_plain : '' ) . ')',
 			);
 		}
 		if ( is_numeric( $s ) ) {
@@ -179,11 +180,15 @@ function dsc_handle() {
 			$type = 'announcement';
 		}
 		$exp = sanitize_text_field( $_POST['expires_at'] ?? '' );
-		if ( '' !== $exp && ! preg_match( '/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/', $exp ) ) {
+		if ( '' !== $exp && ! preg_match( '/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/', $exp ) ) {
 			$exp = '';
 		}
-		if ( '' !== $exp && strlen( $exp ) === 10 ) {
-			$exp .= ' 23:59:59';
+		if ( '' !== $exp ) {
+			if ( strlen( $exp ) === 10 ) {
+				$exp .= ' 23:59:59';
+			}
+			$exp_dt = date_create_immutable( str_replace( 'T', ' ', $exp ), wp_timezone() );
+			$exp    = $exp_dt ? gmdate( 'Y-m-d H:i:s', $exp_dt->getTimestamp() ) : '';
 		}
 		$prio = sanitize_key( $_POST['priority'] ?? 'normal' );
 		if ( ! in_array( $prio, array( 'normal', 'important', 'urgent' ), true ) ) {
@@ -264,14 +269,15 @@ function dsc_handle() {
 			break;
 		case 'schedule':
 			$bc = dsc_get( $id );
-			$when = sanitize_text_field( $_POST['scheduled_at'] ?? '' );
-			$ts   = $when ? strtotime( $when ) : false;
+			$when = sanitize_text_field( wp_unslash( $_POST['scheduled_at'] ?? '' ) );
+			$dt   = $when ? date_create_immutable( str_replace( 'T', ' ', $when ), wp_timezone() ) : false;
+			$ts   = $dt ? $dt->getTimestamp() : false;
 			if ( ! $bc || ! $ts || $ts <= time() + 60 ) {
 				$notice = __( 'Choose a future date and time (at least 1 minute ahead).', 'digistore' );
 				break;
 			}
 			$wpdb->update( dsc_table(), array( 'status' => 'scheduled', 'scheduled_at' => gmdate( 'Y-m-d H:i:s', $ts ) ), array( 'id' => $id ) );
-			wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id ) );
+			wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id, 0 ) );
 			wp_schedule_single_event( $ts, 'dsc_cron_dispatch', array( $id, 0 ) );
 			dsc_log( $id, 'scheduled', gmdate( 'Y-m-d H:i:s', $ts ) );
 			$notice = __( 'Broadcast scheduled.', 'digistore' );
@@ -280,7 +286,7 @@ function dsc_handle() {
 		case 'unschedule':
 			$bc = dsc_get( $id );
 			if ( $bc && 'scheduled' === $bc['status'] ) {
-				wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id ) );
+				wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id, 0 ) );
 				$wpdb->update( dsc_table(), array( 'status' => 'draft', 'scheduled_at' => null ), array( 'id' => $id ) );
 				dsc_log( $id, 'unscheduled' );
 				$notice = __( 'Schedule cancelled — back to draft.', 'digistore' );
@@ -314,7 +320,7 @@ function dsc_handle() {
 		case 'delete':
 			$bc = dsc_get( $id );
 			if ( $bc ) {
-				wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id ) );
+				wp_clear_scheduled_hook( 'dsc_cron_dispatch', array( $id, 0 ) );
 				$wpdb->delete( dsc_table(), array( 'id' => $id ) );
 				$notice = __( 'Broadcast deleted. Already-delivered customer notifications were kept.', 'digistore' );
 			}

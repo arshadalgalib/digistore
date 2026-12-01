@@ -176,10 +176,6 @@ function dkb_locked_doc_count( $product_id ) {
 /* 2. My Account → My Products → Documentation                         */
 /* ------------------------------------------------------------------ */
 
-add_filter( 'digistore_account_menu_items', function( $items ) {
-	return $items;
-} );
-
 /* Expose "My products documentation" helper for the account template. */
 function dkb_my_products_docs( $user_id ) {
 	$pids = dkb_user_products( $user_id );
@@ -207,10 +203,9 @@ add_action( 'wp_footer', function() {
 		return;
 	}
 	$is_account = is_page_template( 'page-my-account.php' ) || ( function_exists( 'is_account_page' ) && is_account_page() );
-	$wants = isset( $_GET['acc'] ) && 'tickets' === sanitize_key( $_GET['acc'] );
 	global $post;
 	$has_sc = $post instanceof WP_Post && has_shortcode( (string) $post->post_content, 'digistore_support' );
-	if ( ! ( ( $is_account && $wants ) || $has_sc ) ) {
+	if ( ! ( $is_account || $has_sc ) ) {
 		return;
 	}
 	?>
@@ -312,7 +307,7 @@ add_action( 'dkb_article_saved', function( $post_id ) {
 		return;
 	}
 	delete_post_meta( $post_id, '_dkb_notify_on_update' );
-	if ( function_exists( 'dsn_create' ) ) {
+	if ( function_exists( 'dsn_notify' ) ) {
 		$products = dkb_article_products( $post_id );
 		// Broadcast to purchasers is handled by notify module; store a broadcast request.
 		do_action( 'dkb_doc_updated_notify', $post_id, $products );
@@ -465,6 +460,7 @@ add_action( 'save_post_' . DKB_CPT, function() {
 	delete_transient( 'dkb_article_counts' );
 	delete_transient( 'dkb_cat_tree' );
 	delete_transient( 'dkb_side_nav' );
+	delete_transient( 'dkb_side_nav_raw' );
 }, 30 );
 
 /* ------------------------------------------------------------------ */
@@ -508,14 +504,30 @@ function dkb_order_docs_html( $order ) {
 	return '<section class="dkb-order-docs"><h2>' . esc_html__( 'Product documentation', 'digistore' ) . '</h2><ul>' . implode( '', $links ) . '</ul></section>';
 }
 
-add_action( 'woocommerce_order_details_after_order_table', function( $order ) {
+function dkb_render_order_docs_once( $order ) {
+	static $rendered = array();
+	if ( ! ( $order instanceof WC_Order ) || $order->has_status( array( 'failed', 'cancelled' ) ) ) {
+		return;
+	}
+	$oid = $order->get_id();
+	if ( isset( $rendered[ $oid ] ) ) {
+		return;
+	}
+	$rendered[ $oid ] = true;
 	echo dkb_order_docs_html( $order ); // phpcs:ignore
+}
+
+add_action( 'woocommerce_order_details_after_order_table', function( $order ) {
+	dkb_render_order_docs_once( $order );
 }, 20 );
 
 add_action( 'woocommerce_thankyou', function( $order_id ) {
+	if ( ! function_exists( 'wc_get_order' ) ) {
+		return;
+	}
 	$order = wc_get_order( $order_id );
 	if ( $order ) {
-		echo dkb_order_docs_html( $order ); // phpcs:ignore
+		dkb_render_order_docs_once( $order );
 	}
 }, 20 );
 
@@ -543,6 +555,9 @@ function dkb_find_doc_url( $doc_type, $product_id = 0 ) {
 
 /* Refund panel notice (before the module renders). */
 add_action( 'digistore_refund_render', function() {
+	if ( function_exists( 'dsr_is_enabled' ) && ! dsr_is_enabled() ) {
+		return;
+	}
 	$url = dkb_find_doc_url( 'faqs' );
 	echo '<div class="dkb-checkout-help" style="margin-bottom:14px"><p><i class="fa-solid fa-book-open"></i> '
 		. esc_html__( 'Before requesting a refund, check our refund policy and troubleshooting guides — most issues are fixed in minutes.', 'digistore' )

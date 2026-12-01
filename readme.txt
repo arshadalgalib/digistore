@@ -4,7 +4,7 @@ Tags: e-commerce, digital-products, custom-colors, custom-menu, custom-logo, fea
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.4
+Stable tag: 1.8.5
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ Key Features:
 * **Complete Template Suite:**
   - `front-page.php`: Conversion-optimized landing page with interactive filters, animated counters, pricing switchers, and FAQ accordions.
   - `single-product.php`: Comprehensive digital asset showcase featuring gallery lightbox, sticky buy box, license switcher (Regular vs. Extended), support add-on, tabbar scrollspy, tech specs, version changelogs, customer reviews breakdown, and mobile sticky buy bar.
-  - `page-checkout.php`: High-converting multi-step checkout flow (Contact & Billing -> Payment -> Review -> Instant Download & License Key) with real-time card preview and discount coupon calculation.
+  - `page-checkout.php`: Streamlined single-page WooCommerce checkout with customer details, live order review, coupons, and native payment gateways shown together—no intermediate Continue steps.
   - `page-my-account.php`: Dedicated customer dashboard with tab navigation for recent downloads, order history, license key copying, wishlist, support tickets, and account settings.
   - `archive-product.php`: Product catalog with live category filtering, sorting, and pagination.
 * **WooCommerce Compatible:** Works 100% out of the box with native digital product CPT when WooCommerce is not present, yet seamlessly bridges with WooCommerce cart fragments and checkout if WooCommerce is activated!
@@ -59,6 +59,9 @@ No. DigiStore includes its own native digital product management, client-side sh
 No. DigiStore is built using lightweight native WordPress PHP templates, modern CSS grid/flexbox, and vanilla JavaScript. It eliminates the bloat and performance degradation of heavy page builders.
 
 == Changelog ==
+
+= 1.8.5 =
+* Comprehensive security, WooCommerce compatibility, Knowledge Base, Support Desk, Downloads, Refunds, Wishlist, Shop, Product Page, Notifications, and accessibility/HTML5 audit and bug-fix release. See CHANGELOG.md for full details.
 
 = 1.0.0 =
 * Initial release of DigiStore theme.

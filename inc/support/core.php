@@ -134,6 +134,34 @@ function dsp_create_ticket(array $args) {
     $category = sanitize_key($args['category'] ?? 'general');
     if (!isset($categories[$category])) $category = 'general';
 
+    $order_id = (int)($args['order_id'] ?? 0);
+    // Verify order ownership for non-staff submissions to prevent attaching another customer's order ID.
+    if ($order_id > 0 && !dsp_is_staff($user_id)) {
+        if (function_exists('wc_get_order')) {
+            $ord = wc_get_order($order_id);
+            if (!$ord) {
+                $order_id = 0;
+            } elseif ($user_id > 0) {
+                if ((int)$ord->get_user_id() !== $user_id) {
+                    $order_id = 0;
+                }
+            } elseif ($guest_email !== '') {
+                if (0 !== strcasecmp((string)$ord->get_billing_email(), $guest_email)) {
+                    $order_id = 0;
+                }
+            } else {
+                $order_id = 0;
+            }
+        } else {
+            $order_id = 0;
+        }
+    }
+
+    $product_id = (int)($args['product_id'] ?? 0);
+    if ($product_id > 0 && 'publish' !== get_post_status($product_id)) {
+        $product_id = 0;
+    }
+
     $now = current_time('mysql');
     $data = [
         'number'       => dsp_generate_number(),
@@ -145,8 +173,8 @@ function dsp_create_ticket(array $args) {
         'status'       => 'open',
         'priority'     => $priority,
         'category'     => $category,
-        'product_id'   => (int)($args['product_id'] ?? 0),
-        'order_id'     => (int)($args['order_id'] ?? 0),
+        'product_id'   => $product_id,
+        'order_id'     => $order_id,
         'source'       => sanitize_key($args['source'] ?? 'account'),
         'assigned_to'  => 0,
         'created_at'   => $now,

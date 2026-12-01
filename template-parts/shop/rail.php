@@ -13,7 +13,7 @@ $state  = isset( $args['state'] ) && is_array( $args['state'] ) ? $args['state']
 $ns     = isset( $args['ns'] ) ? (string) $args['ns'] : '';
 $groups = digistore_shop_filter_groups();
 $bounds = digistore_shop_price_bounds();
-$cur    = get_woocommerce_currency_symbol();
+$cur    = function_exists( 'digistore_currency_symbol' ) ? digistore_currency_symbol() : '$';
 
 $pills = digistore_shop_pills();
 $terms_by_parent = array();

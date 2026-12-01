@@ -754,7 +754,7 @@ if ( ! function_exists( 'digistore_contact_prefill' ) ) {
 					if ( ! $order ) {
 						continue;
 					}
-					$total = wp_strip_all_tags( (string) $order->get_formatted_order_total() );
+					$total = html_entity_decode( wp_strip_all_tags( (string) $order->get_formatted_order_total() ), ENT_QUOTES, 'UTF-8' );
 					$ctx['orders'][] = array(
 						'id'    => (int) $order->get_id(),
 						'label' => sprintf(
@@ -1074,7 +1074,7 @@ if ( ! function_exists( 'digistore_ajax_contact_submit' ) ) {
 			);
 		}
 
-		/* --- (2) Rate limiter (per IP, per window). --- */
+		/* --- (2) Rate limiter (read check first; increment only on valid submission). --- */
 		$rate_max    = max( 1, (int) digistore_contact_get( 'rate_max' ) );
 		$rate_window = max( 1, (int) digistore_contact_get( 'rate_window' ) );
 		$rate_key    = digistore_contact_rate_key();
@@ -1087,20 +1087,35 @@ if ( ! function_exists( 'digistore_ajax_contact_submit' ) ) {
 				)
 			);
 		}
-		set_transient( $rate_key, $rate_count + 1, $rate_window * MINUTE_IN_SECONDS );
 
-		/* --- (3) Time check: submissions faster than N seconds are bots. --- */
-		$ts       = isset( $_POST['_ts'] ) && is_scalar( $_POST['_ts'] ) ? (int) $_POST['_ts'] : 0;
-		$now_ms   = (int) ( microtime( true ) * 1000 );
-		$elapsed  = $now_ms - $ts;
-		$min_ms   = max( 0, (int) digistore_contact_get( 'min_seconds' ) ) * 1000;
-		if ( $ts <= 0 || $elapsed > 5 * MINUTE_IN_SECONDS * 1000 || ( $min_ms > 0 && $elapsed < $min_ms ) ) {
-			wp_send_json_error(
-				array(
-					'message' => (string) digistore_contact_get( 'err_slow' ),
-					'code'    => 'slow',
-				)
-			);
+		/* --- (3) Time check: prefer server-signed timestamp to avoid client clock skew. --- */
+		$min_sec = max( 0, (int) digistore_contact_get( 'min_seconds' ) );
+		$srv_ts  = isset( $_POST['_ts_srv'] ) && is_scalar( $_POST['_ts_srv'] ) ? (int) $_POST['_ts_srv'] : 0;
+		$srv_sig = isset( $_POST['_ts_sig'] ) && is_scalar( $_POST['_ts_sig'] ) ? sanitize_text_field( wp_unslash( $_POST['_ts_sig'] ) ) : '';
+		if ( $srv_ts > 0 && '' !== $srv_sig && hash_equals( hash_hmac( 'sha256', (string) $srv_ts, wp_salt( 'nonce' ) ), $srv_sig ) ) {
+			$elapsed_sec = time() - $srv_ts;
+			if ( $elapsed_sec > 4 * HOUR_IN_SECONDS || ( $min_sec > 0 && $elapsed_sec < $min_sec ) ) {
+				wp_send_json_error(
+					array(
+						'message' => (string) digistore_contact_get( 'err_slow' ),
+						'code'    => 'slow',
+					)
+				);
+			}
+		} else {
+			$ts      = isset( $_POST['_ts'] ) && is_scalar( $_POST['_ts'] ) ? (int) $_POST['_ts'] : 0;
+			$now_ms  = (int) ( microtime( true ) * 1000 );
+			$elapsed = $now_ms - $ts;
+			$min_ms  = $min_sec * 1000;
+			// Allow generous tolerance for browser/server clock skew on legacy fallback.
+			if ( $ts <= 0 || $elapsed > 4 * HOUR_IN_SECONDS * 1000 || ( $min_ms > 0 && $elapsed >= 0 && $elapsed < $min_ms ) ) {
+				wp_send_json_error(
+					array(
+						'message' => (string) digistore_contact_get( 'err_slow' ),
+						'code'    => 'slow',
+					)
+				);
+			}
 		}
 
 		/* --- (4) Math captcha (server-verified, single use). --- */
@@ -1157,6 +1172,8 @@ if ( ! function_exists( 'digistore_ajax_contact_submit' ) ) {
 				)
 			);
 		}
+		// Increment rate limit only after anti-spam and validation pass.
+		set_transient( $rate_key, $rate_count + 1, $rate_window * MINUTE_IN_SECONDS );
 
 		/* --- (6) WooCommerce context: verify ownership, resolve labels. --- */
 		$order_label   = '';
@@ -1330,12 +1347,12 @@ if ( ! function_exists( 'digistore_ajax_contact_submit' ) ) {
 		$mail_subject = trim( $prefix . ' [' . $ref . '] ' . $subject_label . ' — ' . $first . ' ' . $last );
 		$mail_subject = str_replace( array( "\r", "\n" ), ' ', $mail_subject );
 
-		$reply_name = sanitize_text_field( $first . ' ' . $last );
-		$from_name  = sanitize_text_field( get_bloginfo( 'name' ) );
+		$reply_name = trim( str_replace( array( "\r", "\n", '"', '<', '>' ), '', sanitize_text_field( $first . ' ' . $last ) ) );
 		$headers = array(
 			'Content-Type: text/html; charset=UTF-8',
-			sprintf( 'Reply-To: %s <%s>', $reply_name, $email ),
-			sprintf( 'From: %s <%s>', $from_name, sanitize_email( get_option( 'admin_email' ) ) ),
+			'' !== $reply_name
+				? sprintf( 'Reply-To: "%s" <%s>', $reply_name, $email )
+				: sprintf( 'Reply-To: %s', $email ),
 		);
 		$headers = apply_filters( 'digistore_contact_mail_headers', $headers, $data, $ref );
 

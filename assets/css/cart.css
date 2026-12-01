@@ -8,7 +8,7 @@
 .ds-cart__row:last-child{border-bottom:0}
 .ds-cart__row:hover{background:#FCFCFF}
 .ds-cart__row.is-busy{opacity:.55;pointer-events:none}
-.ds-remove{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#C0565B;background:transparent;font-size:.8rem}
+.ds-remove{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#C0565B;background:transparent;font-size:.85rem}
 .ds-remove:hover{background:#FDECEC;color:#D92D20}
 .ds-cart__media img{width:86px;height:66px;object-fit:cover;border-radius:12px;background:var(--surface-3)}
 .ds-cart__name{font-weight:700;color:var(--text);font-size:.92rem;line-height:1.45}
@@ -18,9 +18,9 @@
 .ds-cart__price,.ds-cart__sub{font-weight:700;color:var(--text);font-size:.92rem;text-align:center}
 .ds-cart__qty{display:flex;justify-content:center}
 .ds-stepper{display:inline-flex;align-items:center;gap:2px;border:1.5px solid var(--line);border-radius:var(--r-full);padding:3px;background:#fff}
-.ds-stepper__btn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:.68rem;color:var(--text-2)}
+.ds-stepper__btn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;color:var(--text-2)}
 .ds-stepper__btn:hover{background:var(--brand-50);color:var(--brand-600)}
-.ds-stepper input.qty{width:44px!important;text-align:center;border:0!important;min-height:32px!important;font-weight:800;font-size:.9rem;color:var(--text);background:transparent;padding:0}
+.ds-stepper input.qty{width:44px!important;text-align:center;border:0!important;min-height:38px!important;font-weight:800;font-size:.9rem;color:var(--text);background:transparent;padding:0}
 .ds-stepper input.qty::-webkit-outer-spin-button,.ds-stepper input.qty::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .ds-stepper input.qty{-moz-appearance:textfield;appearance:textfield}
 .ds-cart__actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
@@ -67,6 +67,7 @@
   .ds-cart__qty{grid-area:qty;justify-content:start}
   .ds-cart__sub{grid-area:sub;justify-self:end;font-size:1.02rem}
   .ds-cart__sub::before{content:attr(data-label) ": ";font-size:.75rem;color:var(--text-3);font-weight:600}
+  .ds-remove,.ds-stepper__btn{width:44px;height:44px}
 }
 /* Small phones */
 @media (max-width:520px){

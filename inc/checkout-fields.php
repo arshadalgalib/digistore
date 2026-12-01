@@ -257,7 +257,8 @@ function digistore_co_apply( $fields ) {
 	}
 	return $fields;
 }
-add_filter( 'woocommerce_checkout_fields', 'digistore_co_apply', 30 );
+// Run before Customizer quick toggles (priority 20) so both work cleanly without fighting.
+add_filter( 'woocommerce_checkout_fields', 'digistore_co_apply', 15 );
 
 function digistore_co_to_wc_field( $key, $def ) {
 	$field = array(
@@ -280,14 +281,29 @@ function digistore_co_to_wc_field( $key, $def ) {
 
 add_action( 'woocommerce_checkout_process', 'digistore_co_validate' );
 
+function digistore_co_shipping_active() {
+	if ( ! function_exists( 'WC' ) || ! WC()->cart || ! WC()->cart->needs_shipping_address() ) {
+		return false;
+	}
+	$ship_only = 'shipping_only' === get_option( 'woocommerce_ship_to_destination' );
+	if ( $ship_only ) {
+		return true;
+	}
+	return ! empty( $_POST['ship_to_different_address'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+}
+
 function digistore_co_validate() {
-	$registry = digistore_co_get_fields();
+	$registry     = digistore_co_get_fields();
+	$ship_active  = digistore_co_shipping_active();
 	foreach ( array( 'billing', 'shipping', 'order' ) as $group ) {
+		if ( 'shipping' === $group && ! $ship_active ) {
+			continue;
+		}
 		foreach ( (array) ( $registry[ $group ] ?? array() ) as $key => $def ) {
 			if ( empty( $def['custom'] ) || empty( $def['enabled'] ) || empty( $def['required'] ) ) {
 				continue;
 			}
-			$raw = isset( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
+			$raw = isset( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$val = digistore_co_sanitize_value( $def, $raw );
 			if ( '' === trim( (string) $val ) && function_exists( 'wc_add_notice' ) ) {
 				wc_add_notice( sprintf( __( '%s is a required field.', 'digistore' ), $def['label'] ), 'error' );
@@ -299,16 +315,20 @@ function digistore_co_validate() {
 add_action( 'woocommerce_checkout_create_order', 'digistore_co_save', 20, 2 );
 
 function digistore_co_save( $order, $data ) {
-	$registry = digistore_co_get_fields();
+	$registry    = digistore_co_get_fields();
+	$ship_active = digistore_co_shipping_active();
 	foreach ( array( 'billing', 'shipping', 'order' ) as $group ) {
+		if ( 'shipping' === $group && ! $ship_active ) {
+			continue;
+		}
 		foreach ( (array) ( $registry[ $group ] ?? array() ) as $key => $def ) {
 			if ( empty( $def['custom'] ) || empty( $def['enabled'] ) ) {
 				continue;
 			}
-			if ( ! isset( $_POST[ $key ] ) ) {
+			if ( ! isset( $_POST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 				continue;
 			}
-			$val = digistore_co_sanitize_value( $def, wp_unslash( $_POST[ $key ] ) );
+			$val = digistore_co_sanitize_value( $def, wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			if ( method_exists( $order, 'update_meta_data' ) ) {
 				$order->update_meta_data( '_' . $key, $val );
 			}
@@ -320,13 +340,13 @@ function digistore_co_save( $order, $data ) {
 /* Display saved values (admin, emails, customer order)                */
 /* ------------------------------------------------------------------ */
 
-function digistore_co_custom_values( $order ) {
+function digistore_co_custom_values( $order, $groups = array( 'billing', 'shipping', 'order' ) ) {
 	if ( ! $order || ! method_exists( $order, 'get_meta' ) ) {
 		return array();
 	}
 	$registry = digistore_co_get_fields();
 	$out      = array();
-	foreach ( array( 'billing', 'shipping', 'order' ) as $group ) {
+	foreach ( (array) $groups as $group ) {
 		foreach ( (array) ( $registry[ $group ] ?? array() ) as $key => $def ) {
 			if ( empty( $def['custom'] ) || empty( $def['enabled'] ) ) {
 				continue;
@@ -346,15 +366,27 @@ function digistore_co_custom_values( $order ) {
 	return $out;
 }
 
-add_action( 'woocommerce_admin_order_data_after_billing_address', 'digistore_co_admin_display' );
-add_action( 'woocommerce_admin_order_data_after_shipping_address', 'digistore_co_admin_display' );
+add_action( 'woocommerce_admin_order_data_after_billing_address', 'digistore_co_admin_display_billing' );
+add_action( 'woocommerce_admin_order_data_after_shipping_address', 'digistore_co_admin_display_shipping' );
 
-function digistore_co_admin_display( $order ) {
-	$rows = digistore_co_custom_values( $order );
+function digistore_co_admin_display_billing( $order ) {
+	$rows = digistore_co_custom_values( $order, array( 'billing', 'order' ) );
 	if ( ! $rows ) {
 		return;
 	}
 	echo '<div class="digistore-co-meta"><h4>' . esc_html__( 'Additional checkout fields', 'digistore' ) . '</h4>';
+	foreach ( $rows as $row ) {
+		echo '<p><strong>' . esc_html( $row['label'] ) . ':</strong> ' . esc_html( (string) $row['value'] ) . '</p>';
+	}
+	echo '</div>';
+}
+
+function digistore_co_admin_display_shipping( $order ) {
+	$rows = digistore_co_custom_values( $order, array( 'shipping' ) );
+	if ( ! $rows ) {
+		return;
+	}
+	echo '<div class="digistore-co-meta"><h4>' . esc_html__( 'Additional shipping fields', 'digistore' ) . '</h4>';
 	foreach ( $rows as $row ) {
 		echo '<p><strong>' . esc_html( $row['label'] ) . ':</strong> ' . esc_html( (string) $row['value'] ) . '</p>';
 	}

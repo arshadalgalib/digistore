@@ -23,6 +23,9 @@ function dsp_require_login() {
     if (!is_user_logged_in()) {
         wp_send_json_error(['message' => __('Please log in.', 'digistore')], 401);
     }
+    if (function_exists('dsp_is_enabled') && !dsp_is_enabled() && !dsp_is_staff()) {
+        wp_send_json_error(['message' => __('Support tickets are currently disabled.', 'digistore')], 403);
+    }
 }
 
 /* List */
@@ -136,15 +139,22 @@ add_action('wp_ajax_dsp_download', function() {
         wp_die(esc_html__('File not found.', 'digistore'), 404);
     }
 
-    $safe_name = str_replace(['"', "\r", "\n"], '', wp_basename($attachment['file_name']));
+    $safe_name = str_replace(['"', '\\', "\r", "\n"], '', wp_basename($attachment['file_name']));
     if ($safe_name === '') {
         $safe_name = 'attachment';
+    }
+
+    if (function_exists('session_status') && PHP_SESSION_ACTIVE === session_status()) {
+        session_write_close();
+    }
+    while (ob_get_level() > 0) {
+        ob_end_clean();
     }
 
     nocache_headers();
     header('Content-Type: ' . ($attachment['mime_type'] ?: 'application/octet-stream'));
     header('Content-Disposition: attachment; filename="' . $safe_name . '"');
-    header('Content-Length: ' . (int)$attachment['file_size']);
+    header('Content-Length: ' . (int)filesize($attachment['file_path']));
     header('X-Content-Type-Options: nosniff');
     readfile($attachment['file_path']);
     exit;

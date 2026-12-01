@@ -27,7 +27,7 @@ $active = function( $id ) use ( $current ) {
 };
 $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' );
 ?>
-<main class="main" id="accMain">
+<div class="main" id="accMain" role="region" aria-label="<?php esc_attr_e( 'Account content', 'digistore' ); ?>">
 
 	<!-- Mobile account nav -->
 	<nav class="acc-mnav" aria-label="<?php esc_attr_e( 'Account navigation', 'digistore' ); ?>">
@@ -169,11 +169,11 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 							?>
 							<tr>
 								<td><a class="oid" href="<?php echo esc_url( $o->get_view_order_url() ); ?>">#<?php echo esc_html( $o->get_order_number() ); ?></a></td>
-								<td><?php echo esc_html( wc_format_datetime( $o->get_date_created(), get_option( 'date_format' ) ) ); ?></td>
+								<td><?php echo esc_html( function_exists( 'wc_format_datetime' ) ? wc_format_datetime( $o->get_date_created(), get_option( 'date_format' ) ) : ( $o->get_date_created() ? $o->get_date_created()->date_i18n( get_option( 'date_format' ) ) : '' ) ); ?></td>
 								<td><?php echo esc_html( implode( ', ', array_slice( $names, 0, 3 ) ) ); ?><?php echo count( $names ) > 3 ? ' +' . ( count( $names ) - 3 ) : ''; ?></td>
 								<td><b><?php echo wp_kses_post( $o->get_formatted_order_total() ); ?></b></td>
-								<td><span class="stat-pill <?php echo esc_attr( $cls ); ?>"><?php echo esc_html( wc_get_order_status_name( $st ) ); ?></span></td>
-								<td><div class="ds-order-actions"><a class="btn btn--xs btn--ghost" href="<?php echo esc_url( $o->get_view_order_url() ); ?>"><?php echo in_array( $st, array( 'refunded', 'cancelled', 'failed' ), true ) ? esc_html__( 'Details', 'digistore' ) : esc_html__( 'Invoice', 'digistore' ); ?></a><?php if ( $refund_url ) : ?><a class="btn btn--xs btn--soft" href="<?php echo esc_url( $refund_url ); ?>"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <?php esc_html_e( 'Request a Refund', 'digistore' ); ?></a><?php endif; ?><?php if ( $ticket_create_url ) : ?><a class="btn btn--xs btn--soft" href="<?php echo esc_url( $ticket_create_url ); ?>"><i class="fa-solid fa-life-ring" aria-hidden="true"></i> <?php esc_html_e( 'Create Support Ticket', 'digistore' ); ?></a><?php endif; ?><?php if ( $ticket_view_url ) : ?><a class="btn btn--xs btn--ghost" href="<?php echo esc_url( $ticket_view_url ); ?>"><i class="fa-solid fa-comments" aria-hidden="true"></i> <?php esc_html_e( 'View Support Tickets', 'digistore' ); ?></a><?php endif; ?></div></td>
+								<td><span class="stat-pill <?php echo esc_attr( $cls ); ?>"><?php echo esc_html( function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $st ) : ucfirst( $st ) ); ?></span></td>
+								<td><div class="ds-order-actions"><a class="btn btn--xs btn--ghost" href="<?php echo esc_url( $o->get_view_order_url() ); ?>"><?php esc_html_e( 'View Order', 'digistore' ); ?></a><?php if ( $refund_url ) : ?><a class="btn btn--xs btn--soft" href="<?php echo esc_url( $refund_url ); ?>"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <?php esc_html_e( 'Request a Refund', 'digistore' ); ?></a><?php endif; ?><?php if ( $ticket_create_url ) : ?><a class="btn btn--xs btn--soft" href="<?php echo esc_url( $ticket_create_url ); ?>"><i class="fa-solid fa-life-ring" aria-hidden="true"></i> <?php esc_html_e( 'Create Support Ticket', 'digistore' ); ?></a><?php endif; ?><?php if ( $ticket_view_url ) : ?><a class="btn btn--xs btn--ghost" href="<?php echo esc_url( $ticket_view_url ); ?>"><i class="fa-solid fa-comments" aria-hidden="true"></i> <?php esc_html_e( 'View Support Tickets', 'digistore' ); ?></a><?php endif; ?></div></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
@@ -237,7 +237,13 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 				$dargs['s'] = $doc_q;
 			}
 			if ( $doc_filter ) {
-				$dargs['meta_query'][] = array( 'key' => '_dkb_products', 'value' => '"' . $doc_filter . '"', 'compare' => 'LIKE' );
+				$dargs['meta_query'][] = function_exists( 'dkb_product_meta_clause' )
+					? dkb_product_meta_clause( $doc_filter )
+					: array(
+						'relation' => 'OR',
+						array( 'key' => '_dkb_products', 'value' => 'i:' . absint( $doc_filter ) . ';', 'compare' => 'LIKE' ),
+						array( 'key' => '_dkb_products', 'value' => '"' . absint( $doc_filter ) . '"', 'compare' => 'LIKE' ),
+					);
 			}
 			$dloop = new WP_Query( $dargs );
 			if ( $dloop->have_posts() ) :
@@ -305,6 +311,7 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 		$sessions = WP_Session_Tokens::get_instance( $uid );
 		$all_sessions = $sessions->get_all();
 		$current_token = wp_get_session_token();
+		$current_verifier = '' !== $current_token ? ( function_exists( 'hash' ) ? hash( 'sha256', $current_token ) : sha1( $current_token ) ) : '';
 		$customer = function_exists( 'WC' ) ? new WC_Customer( $uid ) : null;
 		?>
 	<div class="acc-page<?php echo $active( 'settings' ); ?>" id="pg-settings">
@@ -337,8 +344,8 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 				<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
 					<div id="accAvatarPrev" style="width:80px;height:80px;border-radius:50%;overflow:hidden;background:var(--g-brand);display:grid;place-items:center;color:#fff;font-size:1.8rem;font-weight:700"><?php echo get_avatar( $uid, 160 ); ?></div>
 					<div>
-						<div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn btn--soft btn--sm" id="accAvatarBtn"><i class="fa-solid fa-cloud-arrow-up"></i> <?php esc_html_e( 'Upload photo', 'digistore' ); ?></button><button type="button" class="btn btn--red btn--sm" id="accAvatarClear"><i class="fa-solid fa-trash"></i> <?php esc_html_e( 'Remove', 'digistore' ); ?></button></div>
-						<p style="font-size:.76rem;color:var(--text-3)"><?php esc_html_e( 'Accepted formats: JPG, PNG, GIF. Max 2MB.', 'digistore' ); ?></p>
+						<div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn btn--soft btn--sm" id="accAvatarBtn"><i class="fa-solid fa-cloud-arrow-up"></i> <?php esc_html_e( 'Upload photo', 'digistore' ); ?></button><input type="file" id="accAvatarFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden><button type="button" class="btn btn--red btn--sm" id="accAvatarClear"><i class="fa-solid fa-trash"></i> <?php esc_html_e( 'Remove', 'digistore' ); ?></button></div>
+						<p style="font-size:.76rem;color:var(--text-3)"><?php esc_html_e( 'Accepted formats: JPG, PNG, GIF, WebP. Max 2MB.', 'digistore' ); ?></p>
 					</div>
 				</div>
 			</div>
@@ -360,20 +367,45 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 				<button type="button" class="btn btn--soft btn--sm" data-2fa><i class="fa-solid fa-shield-halved"></i> <?php esc_html_e( 'Enable 2FA', 'digistore' ); ?></button>
 			</div>
 			<div class="scard">
-				<div class="scard__hd"><h3><?php esc_html_e( 'Active sessions', 'digistore' ); ?></h3></div>
+				<div class="scard__hd">
+					<h3><?php esc_html_e( 'Active sessions', 'digistore' ); ?></h3>
+					<?php if ( count( $all_sessions ) > 1 ) : ?>
+						<button type="button" class="btn btn--ghost btn--xs" data-revoke="all"><?php esc_html_e( 'Sign out all other devices', 'digistore' ); ?></button>
+					<?php endif; ?>
+				</div>
 				<div style="display:grid;gap:12px" id="accSessions">
-					<?php foreach ( $all_sessions as $token => $sess ) : ?>
-						<div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r);gap:14px;flex-wrap:wrap">
-							<div><i class="fa-solid fa-desktop" style="color:var(--brand-600);margin-right:8px"></i><b style="font-size:.88rem"><?php echo esc_html( isset( $sess['user_agent'] ) ? wp_strip_all_tags( $sess['user_agent'] ) : __( 'Unknown device', 'digistore' ) ); ?></b><br><span style="font-size:.76rem;color:var(--text-3)"><?php echo esc_html( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $sess['login'] ) ); ?><?php echo $token === $current_token ? ' · ' . esc_html__( 'Current session', 'digistore' ) : ''; ?></span></div>
-							<?php if ( $token !== $current_token ) : ?><button type="button" class="btn btn--red btn--xs" data-revoke="<?php echo esc_attr( $token ); ?>"><?php esc_html_e( 'Revoke', 'digistore' ); ?></button><?php else : ?><span class="stat-pill completed"><?php esc_html_e( 'Active', 'digistore' ); ?></span><?php endif; ?>
+					<?php foreach ( $all_sessions as $verifier => $sess ) :
+						$is_current = ( '' !== $current_verifier && hash_equals( $current_verifier, (string) $verifier ) );
+						?>
+						<div class="acc-session-row" data-current="<?php echo $is_current ? '1' : '0'; ?>" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r);gap:14px;flex-wrap:wrap">
+							<div><i class="fa-solid fa-desktop" style="color:var(--brand-600);margin-right:8px"></i><b style="font-size:.88rem"><?php echo esc_html( isset( $sess['user_agent'] ) ? wp_strip_all_tags( $sess['user_agent'] ) : __( 'Unknown device', 'digistore' ) ); ?></b><br><span style="font-size:.76rem;color:var(--text-3)"><?php echo esc_html( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $sess['login'] ) ); ?><?php echo $is_current ? ' · ' . esc_html__( 'Current session', 'digistore' ) : ''; ?></span></div>
+							<?php if ( ! $is_current ) : ?><button type="button" class="btn btn--red btn--xs" data-revoke="<?php echo esc_attr( $verifier ); ?>"><?php esc_html_e( 'Revoke', 'digistore' ); ?></button><?php else : ?><span class="stat-pill completed"><?php esc_html_e( 'Active', 'digistore' ); ?></span><?php endif; ?>
 						</div>
 					<?php endforeach; ?>
 				</div>
 			</div>
 			<div class="danger-zone">
 				<h3><i class="fa-solid fa-triangle-exclamation"></i> <?php esc_html_e( 'Danger zone', 'digistore' ); ?></h3>
-				<p><?php esc_html_e( 'Permanently delete your account and all associated data. This action cannot be undone.', 'digistore' ); ?></p>
-				<button type="button" class="btn btn--red btn--sm" id="accDelete"><i class="fa-solid fa-trash"></i> <?php esc_html_e( 'Delete my account', 'digistore' ); ?></button>
+				<?php if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) || is_super_admin( $uid ) ) : ?>
+					<p><?php esc_html_e( 'Administrator and Shop Manager accounts cannot be self-deleted from the storefront. Manage administrator accounts from the WordPress Users screen.', 'digistore' ); ?></p>
+				<?php else : ?>
+					<p><?php esc_html_e( 'Permanently delete your account and all associated data. This action cannot be undone.', 'digistore' ); ?></p>
+					<button type="button" class="btn btn--red btn--sm" id="accDelete" aria-expanded="false" aria-controls="accDeletePanel"><i class="fa-solid fa-trash"></i> <?php esc_html_e( 'Delete my account', 'digistore' ); ?></button>
+					<form id="accDeletePanel" hidden style="display:grid;gap:12px;margin-top:16px;max-width:440px;padding:16px;border:1px solid var(--rose-200,#fecdd3);border-radius:var(--r);background:var(--surface)">
+						<div class="field">
+							<label for="accDeleteWord"><?php esc_html_e( 'Type DELETE to confirm', 'digistore' ); ?> <span class="req">*</span></label>
+							<input class="input" type="text" id="accDeleteWord" name="confirm" autocomplete="off" required placeholder="DELETE">
+						</div>
+						<div class="field">
+							<label for="accDeletePass"><?php esc_html_e( 'Current password', 'digistore' ); ?> <span class="req">*</span></label>
+							<input class="input" type="password" id="accDeletePass" name="password" autocomplete="current-password" required placeholder="••••••••">
+						</div>
+						<div style="display:flex;gap:10px;flex-wrap:wrap">
+							<button type="submit" class="btn btn--red btn--sm"><i class="fa-solid fa-trash"></i> <?php esc_html_e( 'Confirm permanent deletion', 'digistore' ); ?></button>
+							<button type="button" class="btn btn--ghost btn--sm" id="accDeleteCancel"><?php esc_html_e( 'Cancel', 'digistore' ); ?></button>
+						</div>
+					</form>
+				<?php endif; ?>
 			</div>
 		</div>
 
@@ -382,7 +414,7 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 				<div class="scard__hd"><h3><?php esc_html_e( 'Current plan', 'digistore' ); ?></h3></div>
 				<div class="plan-card">
 					<div><h4 style="font-size:1.1rem"><?php echo esc_html( get_theme_mod( 'digistore_acc_plan', __( 'Member', 'digistore' ) ) ); ?></h4><p style="font-size:.84rem;color:var(--text-2);margin-top:4px"><?php esc_html_e( 'Unlimited downloads · Priority support · Instant access', 'digistore' ); ?></p></div>
-					<div style="text-align:right"><b style="font-family:'Plus Jakarta Sans';font-size:1.6rem;color:var(--text)"><?php echo esc_html( wc_price( $stats['spent'] ) ); ?></b><br><span style="font-size:.76rem;color:var(--text-3)"><?php echo esc_html( sprintf( __( '%d purchases', 'digistore' ), $stats['orders'] ) ); ?></span></div>
+					<div style="text-align:right"><b style="font-family:'Plus Jakarta Sans';font-size:1.6rem;color:var(--text)"><?php echo wp_kses_post( function_exists( 'wc_price' ) ? wc_price( $stats['spent'] ) : digistore_format_price( $stats['spent'] ) ); ?></b><br><span style="font-size:.76rem;color:var(--text-3)"><?php echo esc_html( sprintf( __( '%d purchases', 'digistore' ), $stats['orders'] ) ); ?></span></div>
 				</div>
 			</div>
 			<?php if ( function_exists( 'wc_get_endpoint_url' ) ) : ?>
@@ -445,4 +477,4 @@ $browse_url = get_post_type_archive_link( 'product' ) ?: home_url( '/#products' 
 	</div>
 	<?php endif; ?>
 
-</main>
+</div>

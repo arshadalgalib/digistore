@@ -3,14 +3,18 @@
     'use strict';
     var box = $('#dsd-versions');
     if (!box.length) return;
-    function idx() { return box.find('.dsd-ver').length; }
+    var nextIdx = box.find('.dsd-ver').length;
+    box.find('.dsd-ver').each(function() {
+        var n = parseInt($(this).attr('data-i'), 10);
+        if (!isNaN(n) && n >= nextIdx) nextIdx = n + 1;
+    });
     $('#dsd-ver-add').on('click', function() {
-        var i = idx();
+        var i = nextIdx++;
         var today = new Date().toISOString().slice(0, 10);
         box.append(
             '<div class="dsd-ver" data-i="' + i + '" style="border:1px solid #dcdcde;border-radius:8px;padding:12px;margin-bottom:12px">' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-            '<label>Version <input type="text" name="dsd[' + i + '][version]" placeholder="1.0.0" required></label>' +
+            '<label>Version <input type="text" name="dsd[' + i + '][version]" placeholder="1.0.0"></label>' +
             '<label>Release date <input type="date" name="dsd[' + i + '][date]" value="' + today + '"></label>' +
             '<button type="button" class="button dsd-ver-remove">Remove version</button></div>' +
             '<label style="display:block;margin-bottom:8px">Release notes<br><textarea name="dsd[' + i + '][notes]" rows="2" style="width:100%"></textarea></label>' +

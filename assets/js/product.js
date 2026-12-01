@@ -10,8 +10,11 @@
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const money = n => {
-    const sym = ($('.phero')?.dataset.currency) || ((window.digistoreData && window.digistoreData.currency) || '৳');
-    return sym + ' ' + Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 });
+    const ph = $('.phero');
+    const sym = (ph?.dataset.currency) || ((window.digistoreData && window.digistoreData.currency) || '$');
+    const decRaw = ph?.dataset.decimals ?? window.digistoreData?.decimals;
+    const dec = decRaw !== undefined && !isNaN(Number(decRaw)) ? Number(decRaw) : 2;
+    return sym + ' ' + Number(n).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   };
 
   /* ============================================================
@@ -51,15 +54,10 @@
     if (lboxImg && lbox && lbox.classList.contains('on')) lboxImg.src = list[n].src;
   }
 
-  if (galMain && thumbs.length) {
-    thumbs.forEach((thumb, i) => {
-      thumb.addEventListener('click', () => setShot(i));
-    });
-    $('#galNext')?.addEventListener('click', () => setShot(currentIndex() + 1));
-    $('#galPrev')?.addEventListener('click', () => setShot(currentIndex() - 1));
+  if (galMain) {
     const zoom = $('#galZoom');
     const openZoom = () => {
-      if (!lboxImg) return;
+      if (!lboxImg || !lbox) return;
       lboxImg.src = galMain.currentSrc || galMain.src;
       if (window.digistoreOpenPanel) window.digistoreOpenPanel(lbox);
       else { lbox.classList.add('on'); document.body.classList.add('no-scroll'); }
@@ -67,6 +65,14 @@
     zoom?.addEventListener('click', openZoom);
     galMain.addEventListener('click', () => { if (zoom) openZoom(); });
     galMain.style.cursor = 'zoom-in';
+  }
+
+  if (galMain && thumbs.length) {
+    thumbs.forEach((thumb, i) => {
+      thumb.addEventListener('click', () => setShot(i));
+    });
+    $('#galNext')?.addEventListener('click', () => setShot(currentIndex() + 1));
+    $('#galPrev')?.addEventListener('click', () => setShot(currentIndex() - 1));
     // Swipe.
     let sx = null;
     const stage = $('.gal__stage');
@@ -128,13 +134,16 @@
 
   const addonPrice = () => {
     if (!supAdd || !supAdd.checked) return 0;
+    if (supAdd.dataset.addonPrice !== undefined && !isNaN(parseFloat(supAdd.dataset.addonPrice))) {
+      return parseFloat(supAdd.dataset.addonPrice);
+    }
     const t = supAdd.closest('.addon')?.querySelector('h5 span')?.textContent || '';
     const n = parseFloat(t.replace(/[^0-9.]/g, ''));
     return isNaN(n) ? 0 : n;
   };
 
   function previewPrice() {
-    if (phero?.dataset.grouped) return; // grouped totals live on the cart page.
+    if (phero?.dataset.grouped || phero?.dataset.variable) return; // variable/grouped prices come from WC native markup.
     const q = readQty();
     const total = (unitPrice + addonPrice()) * q;
     if (priceDisplay) priceDisplay.textContent = money(unitPrice + addonPrice());
@@ -184,6 +193,9 @@
 
   /* ----- Buy box: AJAX add-to-cart (no reload), native submit for Buy Now ----- */
   const buyForm = $('form.buybox-form');
+  $('#btnProductAdd')?.addEventListener('click', () => {
+    buyForm?.querySelector('input[name="digistore_buy_now"]')?.remove();
+  });
   $('#btnBuyNow')?.addEventListener('click', () => {
     if (!buyForm) return;
     if (buyForm.dataset.store === 'wc' && !buyForm.querySelector('input[name="digistore_buy_now"]')) {
@@ -238,6 +250,9 @@
       .then(res => {
         if (!res || res.error || !res.fragments) throw new Error('add-failed');
         applyWcFragments(res);
+        if (window.jQuery) {
+          window.jQuery(document.body).trigger('added_to_cart', [res.fragments, res.cart_hash || '', btn ? window.jQuery(btn) : null]);
+        }
         window.digistoreToast?.('Added to cart', 'fa-cart-plus');
         const cartPanel = $('#cart');
         if (cartPanel) window.digistoreOpenPanel?.(cartPanel);
@@ -265,11 +280,16 @@
       if (isBuy) window.location.href = window.digistoreData?.checkoutUrl || '/checkout/';
     });
   }
-  // Mobile bar triggers the main form (custom simple form or native WC form).
+  // Mobile bar triggers the main form or scrolls to the buy box for option selection.
   $('#mbarBtn')?.addEventListener('click', () => {
-    const main = $('#btnProductAdd') || $('.buybox .single_add_to_cart_button');
-    if (main) main.click();
-    else buyForm?.requestSubmit();
+    const simpleBtn = $('#btnProductAdd');
+    if (simpleBtn) { simpleBtn.click(); return; }
+    const nativeBtn = $('.buybox .single_add_to_cart_button');
+    if (nativeBtn && !nativeBtn.classList.contains('disabled') && !nativeBtn.disabled) {
+      nativeBtn.click();
+    } else {
+      $('#buyBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   });
 
   /* ============================================================

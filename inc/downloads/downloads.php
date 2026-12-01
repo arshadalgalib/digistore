@@ -112,37 +112,88 @@ function dsd_latest( $product_id ) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Products a customer owns via completed/processing orders.
+ * Products a customer owns via completed/processing orders (excluding fully refunded items
+ * and revoked/expired WooCommerce download permissions).
  * Returns product_id => order_id (variation IDs map to themselves too).
  */
-function dsd_owned_products( $user_id, $limit_orders = 60 ) {
+function dsd_owned_products( $user_id, $limit_orders = -1 ) {
+	global $wpdb;
 	$user_id = absint( $user_id );
 	$owned   = array();
 	if ( ! $user_id || ! function_exists( 'wc_get_orders' ) ) {
 		return $owned;
 	}
-	$orders = wc_get_orders( array( 'customer' => $user_id, 'limit' => max( 1, (int) $limit_orders ), 'status' => array( 'completed', 'processing' ) ) );
+	$limit  = (int) $limit_orders;
+	$orders = wc_get_orders(
+		array(
+			'customer' => $user_id,
+			'limit'    => 0 === $limit ? -1 : $limit,
+			'status'   => array( 'completed', 'processing' ),
+		)
+	);
+
+	// Load active WooCommerce download permissions for this customer once (avoids N+1 queries).
+	$wc_perm_table   = $wpdb->prefix . 'woocommerce_downloadable_product_permissions';
+	$active_wc_perms = null;
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wc_perm_table ) ) === $wc_perm_table ) {
+		$active_wc_perms = array();
+		$perm_rows       = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT order_id, product_id, downloads_remaining, access_expires FROM {$wc_perm_table} WHERE user_id = %d",
+				$user_id
+			),
+			ARRAY_A
+		);
+		$now_ts = time();
+		foreach ( (array) $perm_rows as $pr ) {
+			$rem = (string) ( $pr['downloads_remaining'] ?? '' );
+			$exp = ! empty( $pr['access_expires'] ) ? strtotime( (string) $pr['access_expires'] ) : 0;
+			if ( '0' === $rem || ( $exp > 0 && $exp < $now_ts ) ) {
+				continue;
+			}
+			$active_wc_perms[ absint( $pr['order_id'] ) . ':' . absint( $pr['product_id'] ) ] = true;
+		}
+	}
+
 	foreach ( (array) $orders as $order ) {
 		if ( ! $order instanceof WC_Order ) {
 			continue;
 		}
-		foreach ( $order->get_items() as $item ) {
+		$oid          = $order->get_id();
+		$wc_granted   = is_callable( array( $order, 'get_download_permissions_granted' ) ) && $order->get_download_permissions_granted();
+		foreach ( $order->get_items() as $item_id => $item ) {
 			if ( ! is_a( $item, 'WC_Order_Item_Product' ) ) {
 				continue;
 			}
-			$pid = absint( $item->get_product_id() );
-			$vid = absint( $item->get_variation_id() );
+			// Exclude line items that have been fully refunded.
+			$qty          = max( 1, (int) $item->get_quantity() );
+			$qty_refunded = abs( (int) $order->get_qty_refunded_for_item( $item_id ) );
+			if ( $qty_refunded >= $qty ) {
+				continue;
+			}
+			$pid        = absint( $item->get_product_id() );
+			$vid        = absint( $item->get_variation_id() );
+			$check_pid  = $vid ? $vid : $pid;
+			$item_prod  = $item->get_product();
+
+			// Respect revoked/expired WooCommerce download permissions when WC manages downloads for this item.
+			if ( null !== $active_wc_perms && $wc_granted && $item_prod && $item_prod->is_downloadable() && ! empty( $item_prod->get_downloads() ) ) {
+				if ( empty( $active_wc_perms[ $oid . ':' . $check_pid ] ) && empty( $active_wc_perms[ $oid . ':' . $pid ] ) ) {
+					continue;
+				}
+			}
+
 			if ( $pid && ! isset( $owned[ $pid ] ) ) {
-				$owned[ $pid ] = $order->get_id();
+				$owned[ $pid ] = $oid;
 			}
 			if ( $vid && ! isset( $owned[ $vid ] ) ) {
-				$owned[ $vid ] = $order->get_id();
+				$owned[ $vid ] = $oid;
 			}
 			// Parent of a variation is owned too.
 			if ( $vid && $pid && function_exists( 'wc_get_product' ) ) {
 				$vp = wc_get_product( $vid );
 				if ( $vp && $vp->is_type( 'variation' ) && ! isset( $owned[ $vp->get_parent_id() ] ) ) {
-					$owned[ $vp->get_parent_id() ] = $order->get_id();
+					$owned[ $vp->get_parent_id() ] = $oid;
 				}
 			}
 		}
@@ -271,7 +322,19 @@ function dsd_serve() {
 	do_action( 'dsd_downloaded', $uid, $product, $version, $att, $order_id );
 
 	$mime = get_post_mime_type( $att ) ?: 'application/octet-stream';
-	$name = wp_basename( $path );
+	$name = str_replace( array( '"', '\\', "\r", "\n" ), '', wp_basename( $path ) );
+	if ( '' === $name ) {
+		$name = 'download';
+	}
+	if ( function_exists( 'session_status' ) && PHP_SESSION_ACTIVE === session_status() ) {
+		session_write_close();
+	}
+	while ( ob_get_level() > 0 ) {
+		ob_end_clean();
+	}
+	if ( function_exists( 'set_time_limit' ) && ! ini_get( 'safe_mode' ) ) {
+		@set_time_limit( 0 );
+	}
 	nocache_headers();
 	header( 'Content-Type: ' . $mime );
 	header( 'Content-Disposition: attachment; filename="' . $name . '"' );
@@ -283,9 +346,6 @@ function dsd_serve() {
 	if ( $fh ) {
 		while ( ! feof( $fh ) ) {
 			echo fread( $fh, $chunk ); // phpcs:ignore
-			if ( ob_get_level() ) {
-				ob_flush();
-			}
 			flush();
 		}
 		fclose( $fh );
@@ -293,6 +353,36 @@ function dsd_serve() {
 	exit;
 }
 add_action( 'init', 'dsd_serve', 5 );
+
+/* ------------------------------------------------------------------ */
+/* Protect downloadable version attachments from REST / direct pages   */
+/* ------------------------------------------------------------------ */
+
+add_filter( 'rest_attachment_query', function( $args ) {
+	if ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'edit_products' ) ) {
+		return $args;
+	}
+	$mq = isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ? $args['meta_query'] : array();
+	$mq[] = array(
+		'key'     => '_dsd_protected',
+		'compare' => 'NOT EXISTS',
+	);
+	$args['meta_query'] = $mq;
+	return $args;
+} );
+
+add_filter( 'rest_prepare_attachment', function( $response, $post ) {
+	if ( get_post_meta( $post->ID, '_dsd_protected', true ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'edit_products' ) ) {
+		return new WP_Error( 'rest_forbidden', __( 'This file is protected.', 'digistore' ), array( 'status' => 403 ) );
+	}
+	return $response;
+}, 10, 2 );
+
+add_action( 'template_redirect', function() {
+	if ( is_attachment() && get_post_meta( get_queried_object_id(), '_dsd_protected', true ) && ! current_user_can( 'manage_woocommerce' ) ) {
+		wp_die( esc_html__( 'This file is only available to verified buyers via the Downloads center.', 'digistore' ), 403 );
+	}
+} );
 
 /* ------------------------------------------------------------------ */
 /* History                                                               */

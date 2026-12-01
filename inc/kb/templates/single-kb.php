@@ -129,7 +129,7 @@ while ( have_posts() ) :
 			</aside>
 			<?php endif; ?>
 
-			<main class="kbp-main">
+			<div class="kbp-main">
 				<article class="dkb-article kbp-article" itemscope itemtype="https://schema.org/Article">
 					<?php if ( $show_toc ) : ?>
 						<details class="dkb-toc-mobile">
@@ -218,7 +218,7 @@ while ( have_posts() ) :
 						</nav>
 					<?php endif; ?>
 				</article>
-			</main>
+			</div>
 
 			<aside class="kbp-rail" aria-label="<?php esc_attr_e( 'Article sidebar', 'digistore' ); ?>">
 				<div class="kbp-rail__in">
@@ -272,7 +272,7 @@ while ( have_posts() ) :
 		<?php endif; ?>
 	</div>
 
-	<?php if ( get_theme_mod( 'digistore_kb_show_backtop', true ) ) : ?>
+	<?php if ( get_theme_mod( 'digistore_kb_show_backtop', true ) && ! get_theme_mod( 'digistore_footer_totop', true ) ) : ?>
 		<button class="dkb-top" aria-label="<?php esc_attr_e( 'Back to top', 'digistore' ); ?>" hidden><i class="fa-solid fa-arrow-up"></i></button>
 	<?php endif; ?>
 

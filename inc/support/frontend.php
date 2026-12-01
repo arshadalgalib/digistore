@@ -90,7 +90,7 @@ if (function_exists('wc_get_orders')) {
     foreach ((array)$order_ids as $oid) {
         $order = wc_get_order($oid);
         if ($order) {
-            $order_options[(int)$oid] = '#' . $order->get_order_number() . ' — ' . wp_strip_all_tags($order->get_formatted_order_total());
+            $order_options[(int)$oid] = '#' . $order->get_order_number() . ' — ' . html_entity_decode(wp_strip_all_tags($order->get_formatted_order_total()), ENT_QUOTES, 'UTF-8');
         }
     }
 }

@@ -7,8 +7,9 @@
 
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
-  const dcur = (window.digistoreData && window.digistoreData.currency) || '৳';
-  const dmoney = n => dcur + ' ' + Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const dcur = (window.digistoreData && window.digistoreData.currency) || '$';
+  const ddec = (window.digistoreData && typeof window.digistoreData.decimals === 'number') ? window.digistoreData.decimals : 2;
+  const dmoney = n => dcur + ' ' + Number(n).toLocaleString(undefined, { minimumFractionDigits: ddec, maximumFractionDigits: ddec });
 
   /* ============================================================
      TOAST NOTIFICATIONS
@@ -23,26 +24,53 @@
     document.body.appendChild(toastWrap);
   }
 
-  window.digistoreToast = function (msg, icon = 'fa-circle-check', type = 'ok') {
+  window.digistoreToast = function (msg, icon = 'fa-circle-check', type = '') {
+    const icoStr = String(icon || 'fa-circle-check');
+    let kind = type;
+    if (!kind) {
+      if (/exclamation|xmark|triangle|ban/i.test(icoStr)) kind = 'err';
+      else if (/circle-info|\binfo\b/i.test(icoStr)) kind = 'info';
+      else kind = 'ok';
+    }
+    // Keep at most 3 toasts on screen so rapid actions stay calm and readable.
+    while (toastWrap.children.length >= 3) {
+      toastWrap.firstElementChild.remove();
+    }
     const el = document.createElement('div');
-    el.className = 'toast';
-    const icoClass = icon.startsWith('fa-') ? `fa-solid ${icon}` : icon;
+    el.className = 'toast toast--' + kind;
+    el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    el.setAttribute('title', 'Click to dismiss');
+    const icoClass = icoStr.startsWith('fa-') ? `fa-solid ${icoStr}` : icoStr;
     const ico = document.createElement('i');
     ico.className = icoClass;
+    ico.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
     text.textContent = String(msg);
     el.appendChild(ico);
     el.appendChild(text);
     toastWrap.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
-    setTimeout(() => {
+
+    let timer = null;
+    const duration = kind === 'err' ? 4200 : 2800;
+    const dismiss = () => {
+      clearTimeout(timer);
+      if (!el.isConnected) return;
       el.classList.remove('on');
-      setTimeout(() => el.remove(), 300);
-    }, 2800);
+      setTimeout(() => el.remove(), 260);
+    };
+    const arm = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(dismiss, ms);
+    };
+    el.addEventListener('click', dismiss);
+    el.addEventListener('mouseenter', () => clearTimeout(timer));
+    el.addEventListener('mouseleave', () => arm(1600));
+    arm(duration);
   };
 
   /* ============================================================
-     ANNOUNCEMENT BAR DISMISSAL
+     ANNOUNCEMENT BAR DISMISSAL (smooth collapse)
      ============================================================ */
   const announce = $('#announce');
   const announceX = $('#announceX');
@@ -51,28 +79,48 @@
       announce.style.display = 'none';
     } else {
       announceX.addEventListener('click', () => {
-        announce.style.display = 'none';
+        announce.classList.add('is-hiding');
         localStorage.setItem('digistore_announce_closed', 'true');
+        setTimeout(() => { announce.style.display = 'none'; }, 320);
       });
     }
   }
 
   /* ============================================================
-     HEADER SCROLL STATE
+     HEADER & BACK-TO-TOP SCROLL STATE (single rAF-throttled loop)
      ============================================================ */
   const hdr = $('#hdr');
-  if (hdr) {
-    const onScroll = () => {
-      const y = window.scrollY > 20;
-      hdr.classList.toggle('scrolled', y);
-      hdr.classList.toggle('stuck', y);
+  const toTop = $('#toTop');
+  const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (hdr || toTop) {
+    let scrollTick = false;
+    let isStuck = false;
+    const syncScroll = () => {
+      scrollTick = false;
+      const y = window.scrollY;
+      if (hdr) {
+        const nextStuck = isStuck ? y > 12 : y > 24;
+        if (nextStuck !== isStuck) {
+          isStuck = nextStuck;
+          hdr.classList.toggle('scrolled', isStuck);
+          hdr.classList.toggle('stuck', isStuck);
+        }
+      }
+      if (toTop) {
+        toTop.classList.toggle('on', y > 400);
+      }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    window.addEventListener('scroll', () => {
+      if (!scrollTick) {
+        scrollTick = true;
+        requestAnimationFrame(syncScroll);
+      }
+    }, { passive: true });
+    syncScroll();
   }
 
   /* ============================================================
-     PANEL / DRAWER / MODAL CONTROLLER
+     PANEL / DRAWER / MODAL CONTROLLER (exclusive + focus trap + no CLS)
      ============================================================ */
   const scrim = $('#scrim');
   const burger = $('#burger');
@@ -81,26 +129,119 @@
   const qv = $('#qv');
   const lbox = $('#lbox');
   const searchModal = $('#searchModal');
+  const FOCUSABLE = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  let activePanel = null;
+  let lastTrigger = null;
 
-  function openPanel(el) {
-    if (!el) return;
-    el.classList.add('on');
-    if (scrim) scrim.classList.add('on');
+  function allPanels() {
+    const list = [mnav, cart, qv, lbox, searchModal];
+    const fdrawer = document.querySelector('[data-fdrawer]');
+    if (fdrawer) list.push(fdrawer);
+    return list.filter(Boolean);
+  }
+
+  function lockBodyScroll() {
+    if (document.body.classList.contains('no-scroll')) return;
+    const hasStableGutter = window.CSS && CSS.supports && CSS.supports('scrollbar-gutter', 'stable');
+    if (!hasStableGutter) {
+      const sbw = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+      document.documentElement.style.setProperty('--ds-sbw', sbw + 'px');
+    }
     document.body.classList.add('no-scroll');
   }
 
+  function unlockBodyScroll() {
+    document.body.classList.remove('no-scroll');
+    document.documentElement.style.removeProperty('--ds-sbw');
+  }
+
+  function openPanel(el) {
+    if (!el) return;
+    if (!activePanel && document.activeElement && document.activeElement !== document.body) {
+      lastTrigger = document.activeElement;
+    }
+    // Close any other open drawer/modal first so modals never stack over drawers.
+    allPanels().forEach(p => {
+      if (p !== el) {
+        p.classList.remove('on');
+        p.setAttribute('aria-hidden', 'true');
+      }
+    });
+    if (burger && el !== mnav) {
+      burger.classList.remove('on');
+      burger.setAttribute('aria-expanded', 'false');
+    }
+    activePanel = el;
+    el.classList.add('on');
+    el.setAttribute('aria-hidden', 'false');
+    if (scrim) scrim.classList.add('on');
+    lockBodyScroll();
+    requestAnimationFrame(() => {
+      const target = el.querySelector(FOCUSABLE) || el;
+      if (target === el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      try { target.focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+
   function closeAll() {
-    [mnav, cart, qv, lbox, searchModal].forEach(el => el && el.classList.remove('on'));
+    allPanels().forEach(el => {
+      el.classList.remove('on');
+      el.setAttribute('aria-hidden', 'true');
+    });
+    activePanel = null;
     if (scrim) scrim.classList.remove('on');
     if (burger) {
       burger.classList.remove('on');
       burger.setAttribute('aria-expanded', 'false');
     }
-    document.body.classList.remove('no-scroll');
+    unlockBodyScroll();
+    if (lastTrigger && document.contains(lastTrigger) && typeof lastTrigger.focus === 'function') {
+      const t = lastTrigger;
+      lastTrigger = null;
+      try { t.focus({ preventScroll: true }); } catch (e) {}
+    } else {
+      lastTrigger = null;
+    }
   }
+
+  // Natural mobile swipe-to-close gesture on slide-over drawers.
+  (function initDrawerSwipe() {
+    let startX = 0, startY = 0, tracking = null;
+    document.addEventListener('touchstart', (e) => {
+      if (!activePanel || !e.touches || e.touches.length !== 1) return;
+      if (activePanel === cart || activePanel === mnav || activePanel.matches('[data-fdrawer]')) {
+        tracking = activePanel;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = Math.abs(e.changedTouches[0].clientY - startY);
+      const isRightDrawer = tracking === cart;
+      const panel = tracking;
+      tracking = null;
+      if (dy > 60) return;
+      if ((isRightDrawer && dx > 72) || (!isRightDrawer && dx < -72)) {
+        if (panel === activePanel) closeAll();
+      }
+    }, { passive: true });
+  })();
 
   window.digistoreOpenPanel = openPanel;
   window.digistoreCloseAll = closeAll;
+
+  window.digistoreRevealImages = function (root = document) {
+    (root || document).querySelectorAll('.product__media img, .gal__stage img').forEach(img => {
+      if (img.complete) img.classList.add('is-loaded');
+      else {
+        img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+        img.addEventListener('error', () => img.classList.add('is-loaded'), { once: true });
+      }
+    });
+  };
+  window.digistoreRevealImages();
 
   if (burger) {
     burger.addEventListener('click', () => {
@@ -139,6 +280,24 @@
     if (e.key === 'Escape') {
       closeAll();
       if (window.digistoreCloseDrops) window.digistoreCloseDrops();
+      return;
+    }
+    if (e.key === 'Tab' && activePanel && activePanel.classList.contains('on')) {
+      const items = [...activePanel.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+      if (!items.length) {
+        e.preventDefault();
+        activePanel.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !activePanel.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !activePanel.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 
@@ -265,10 +424,14 @@
       if (winc || wdec || wdel) {
         e.preventDefault();
         const el = winc || wdec || wdel;
+        const row = el.closest('.citem');
+        if (row) row.classList.add('is-busy');
         const key = el.dataset.wcInc || el.dataset.wcDec || el.dataset.wcDel || '';
         const op = winc ? 'inc' : (wdec ? 'dec' : 'del');
-        window.digistoreRefreshWcCart(op, key);
-        if (op === 'del') window.digistoreToast('Item removed from cart', 'fa-trash');
+        window.digistoreRefreshWcCart(op, key).finally(() => {
+          if (row && row.isConnected) row.classList.remove('is-busy');
+        });
+        if (op === 'del') window.digistoreToast('Item removed from cart', 'fa-trash', 'info');
         return;
       }
       const inc = e.target.closest('[data-inc]');
@@ -372,6 +535,9 @@
           });
         }
         if (res && res.error) throw new Error('add-failed');
+        if (window.jQuery) {
+          window.jQuery(document.body).trigger('added_to_cart', [res?.fragments || {}, res?.cart_hash || '']);
+        }
         // Fragments already include the drawer — skip the extra roundtrip.
         if (!hasBody) return window.digistoreRefreshWcCart();
       });
@@ -445,82 +611,104 @@
   });
 
   /* ============================================================
-     QUICK VIEW MODAL
+     QUICK VIEW MODAL (server-rendered WooCommerce AJAX with card fallback)
      ============================================================ */
   const qvContent = $('#qvContent');
   document.addEventListener('click', (e) => {
     const qvBtn = e.target.closest('[data-qv]');
-    if (qvBtn && qvContent) {
-      e.preventDefault();
-      const card = qvBtn.closest('.card.product');
-      const id = qvBtn.dataset.qv;
-      const title = card?.querySelector('.product__title')?.textContent || 'Product Preview';
-      const cat = card?.querySelector('.product__cat')?.textContent || 'WordPress';
-      const desc = card?.querySelector('.product__desc')?.textContent || 'Premium digital download with lifetime updates.';
-      const price = card?.querySelector('.price__now')?.textContent || (((window.digistoreData && window.digistoreData.currency) || '৳') + ' 49');
-      const oldPrice = card?.querySelector('.price__old')?.textContent || '';
-      const img = card?.querySelector('.product__media img')?.src || '';
+    if (!qvBtn || !qvContent) return;
+    e.preventDefault();
+    const card = qvBtn.closest('.card.product');
+    const id = String(qvBtn.dataset.qv || '').trim();
 
-      const make = (tag, className, text) => {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text !== undefined) node.textContent = String(text);
-        return node;
-      };
-      const imageBox = make('div', 'qv__img');
-      const image = document.createElement('img');
-      image.src = img;
-      image.alt = String(title);
-      const close = make('button', 'icon-btn qv__x js-close');
-      close.type = 'button';
-      close.setAttribute('aria-label', 'Close');
-      close.appendChild(make('i', 'fa-solid fa-xmark'));
-      imageBox.appendChild(image);
-      imageBox.appendChild(close);
-      const bodyBox = make('div', 'qv__body');
-      bodyBox.appendChild(make('p', 'product__cat', cat));
-      bodyBox.appendChild(make('h3', '', title));
-      const meta = make('div', 'product__meta');
-      const starsNode = card?.querySelector('.stars');
-      if (starsNode) meta.appendChild(starsNode.cloneNode(true));
-      meta.appendChild(make('span', 'sep'));
-      const salesNode = card?.querySelector('.product__meta span:last-child');
-      if (salesNode) meta.appendChild(salesNode.cloneNode(true));
-      else {
-        const fallbackSales = make('span', '', '1,200+ sales');
-        fallbackSales.prepend(make('i', 'fa-solid fa-download'));
-        meta.appendChild(fallbackSales);
-      }
-      bodyBox.appendChild(meta);
-      bodyBox.appendChild(make('p', '', desc));
-      const list = make('ul', 'qv__list');
-      ['Full source files & documentation', 'Lifetime free updates', '6 months included support', '30-day money-back guarantee'].forEach(textValue => {
-        const li = make('li');
-        li.appendChild(make('i', 'fa-solid fa-check'));
-        li.appendChild(document.createTextNode(' ' + textValue));
-        list.appendChild(li);
-      });
-      bodyBox.appendChild(list);
-      const foot = make('div', 'product__foot');
-      foot.style.border = '0';
-      foot.style.paddingTop = '6px';
-      const priceBox = make('div');
-      priceBox.appendChild(make('span', 'price__now', price));
-      if (oldPrice) priceBox.appendChild(make('span', 'price__old', oldPrice));
-      const addButton = make('button', 'btn btn--brand');
-      addButton.type = 'button';
-      addButton.dataset.add = String(id);
-      addButton.dataset.title = String(title);
-      addButton.dataset.price = String(price).replace(/[^0-9.]/g, '');
-      addButton.dataset.img = String(img);
-      addButton.dataset.cat = String(cat);
-      addButton.appendChild(make('i', 'fa-solid fa-cart-plus'));
-      addButton.appendChild(document.createTextNode(' Add to cart'));
-      foot.appendChild(priceBox); foot.appendChild(addButton);
-      bodyBox.appendChild(foot);
-      qvContent.replaceChildren(imageBox, bodyBox);
+    // Real product IDs load authoritative server-rendered WooCommerce markup
+    // (accurate stock, variations, external URLs, short description & pricing).
+    if (/^\d+$/.test(id) && window.digistoreData?.ajaxUrl && window.digistoreData?.nonce) {
+      qvContent.innerHTML =
+        '<div class="qv-skel" aria-busy="true" aria-label="Loading product preview">' +
+          '<div class="qv-skel__m"></div>' +
+          '<div class="qv-skel__b">' +
+            '<div class="qv-skel__l" style="width:36%"></div>' +
+            '<div class="qv-skel__l" style="width:82%;height:24px"></div>' +
+            '<div class="qv-skel__l" style="width:94%"></div>' +
+            '<div class="qv-skel__l" style="width:74%"></div>' +
+            '<div class="qv-skel__l" style="width:45%;height:28px;margin-top:12px"></div>' +
+            '<div class="qv-skel__l" style="width:100%;height:46px;border-radius:999px;margin-top:8px"></div>' +
+          '</div>' +
+        '</div>';
       openPanel(qv);
+      const fd = new FormData();
+      fd.append('action', 'digistore_quick_view');
+      fd.append('nonce', window.digistoreData.nonce);
+      fd.append('product_id', id);
+      fetch(window.digistoreData.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(res => {
+          if (res && res.success && res.data && res.data.html) {
+            qvContent.innerHTML = res.data.html;
+          } else {
+            closeAll();
+            window.digistoreToast?.(res?.data?.message || 'Product unavailable', 'fa-circle-exclamation');
+          }
+        })
+        .catch(() => {
+          closeAll();
+          window.digistoreToast?.('Could not load product preview', 'fa-circle-exclamation');
+        });
+      return;
     }
+
+    // Demo-only card fallback (non-numeric IDs when catalog is empty).
+    const title = card?.querySelector('.product__title')?.textContent || 'Product Preview';
+    const cat = card?.querySelector('.product__cat')?.textContent || 'Digital Asset';
+    const desc = card?.querySelector('.product__desc')?.textContent || 'Premium digital download with lifetime updates.';
+    const price = card?.querySelector('.price__now')?.textContent || '';
+    const oldPrice = card?.querySelector('.price__old')?.textContent || '';
+    const img = card?.querySelector('.product__media img')?.src || '';
+
+    const make = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    };
+    const imageBox = make('div', 'qv__img');
+    const image = document.createElement('img');
+    image.src = img;
+    image.alt = String(title);
+    const close = make('button', 'icon-btn qv__x js-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.appendChild(make('i', 'fa-solid fa-xmark'));
+    imageBox.appendChild(image);
+    imageBox.appendChild(close);
+    const bodyBox = make('div', 'qv__body');
+    bodyBox.appendChild(make('p', 'product__cat', cat));
+    bodyBox.appendChild(make('h3', '', title));
+    const meta = make('div', 'product__meta');
+    const starsNode = card?.querySelector('.stars');
+    if (starsNode) meta.appendChild(starsNode.cloneNode(true));
+    bodyBox.appendChild(meta);
+    bodyBox.appendChild(make('p', '', desc));
+    const foot = make('div', 'product__foot');
+    foot.style.border = '0';
+    foot.style.paddingTop = '6px';
+    const priceBox = make('div');
+    priceBox.appendChild(make('span', 'price__now', price));
+    if (oldPrice) priceBox.appendChild(make('span', 'price__old', oldPrice));
+    const addButton = make('button', 'btn btn--brand');
+    addButton.type = 'button';
+    addButton.dataset.add = String(id);
+    addButton.dataset.title = String(title);
+    addButton.dataset.price = String(price).replace(/[^0-9.]/g, '');
+    addButton.dataset.img = String(img);
+    addButton.dataset.cat = String(cat);
+    addButton.appendChild(make('i', 'fa-solid fa-cart-plus'));
+    addButton.appendChild(document.createTextNode(' Add to cart'));
+    foot.appendChild(priceBox); foot.appendChild(addButton);
+    bodyBox.appendChild(foot);
+    qvContent.replaceChildren(imageBox, bodyBox);
+    openPanel(qv);
   });
 
   /* ============================================================
@@ -555,14 +743,10 @@
   /* ============================================================
      BACK TO TOP BUTTON
      ============================================================ */
-  const toTop = $('#toTop');
   if (toTop) {
-    window.addEventListener('scroll', () => {
-      toTop.classList.toggle('on', window.scrollY > 400);
-    }, { passive: true });
     toTop.addEventListener('click', (e) => {
       e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     });
   }
 
@@ -589,7 +773,7 @@
         closeAll();
         const offset = 88;
         const top = target.getBoundingClientRect().top + window.scrollY - offset;
-        window.scrollTo({ top, behavior: 'smooth' });
+        window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         history.replaceState(null, '', hash);
       }
     });

@@ -81,8 +81,10 @@ function digistore_ajax_quick_view() {
 						<button type="button" class="btn btn--brand btn--sm" data-add="<?php echo esc_attr( $product_id ); ?>" data-title="<?php echo esc_attr( get_the_title( $post ) ); ?>">
 							<i class="fa-solid fa-cart-plus"></i> <?php esc_html_e( 'Add to cart', 'digistore' ); ?>
 						</button>
+					<?php elseif ( $product->is_type( 'external' ) ) : ?>
+						<a class="btn btn--brand btn--sm" href="<?php echo esc_url( $product->get_product_url() ?: get_permalink( $post ) ); ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> <?php echo esc_html( $product->single_add_to_cart_text() ); ?></a>
 					<?php else : ?>
-						<a class="btn btn--brand btn--sm" href="<?php echo esc_url( get_permalink( $post ) ); ?>"><i class="fa-solid fa-list-check"></i> <?php echo esc_html( $product->is_type( 'external' ) ? __( 'Buy now', 'digistore' ) : __( 'Select options', 'digistore' ) ); ?></a>
+						<a class="btn btn--brand btn--sm" href="<?php echo esc_url( get_permalink( $post ) ); ?>"><i class="fa-solid fa-list-check"></i> <?php esc_html_e( 'Select options', 'digistore' ); ?></a>
 					<?php endif; ?>
 				</div>
 			</div>
@@ -154,7 +156,21 @@ function digistore_ajax_subscribe() {
 		wp_send_json_error( array( 'message' => __( 'Please enter a valid email address.', 'digistore' ) ) );
 	}
 
-	// In real setup, can save to options or webhook
+	// Persist subscriber email (deduplicated) and fire extensible hook for ESP/CRM integrations.
+	$subs = get_option( 'digistore_newsletter_subscribers', array() );
+	if ( ! is_array( $subs ) ) {
+		$subs = array();
+	}
+	$key = strtolower( $email );
+	if ( ! isset( $subs[ $key ] ) ) {
+		$subs[ $key ] = current_time( 'mysql', true );
+		if ( count( $subs ) > 5000 ) {
+			$subs = array_slice( $subs, -5000, null, true );
+		}
+		update_option( 'digistore_newsletter_subscribers', $subs, false );
+	}
+	do_action( 'digistore_newsletter_subscribed', $email );
+
 	wp_send_json_success( array( 'message' => __( 'Thank you for subscribing! Check your inbox soon.', 'digistore' ) ) );
 }
 add_action( 'wp_ajax_digistore_subscribe', 'digistore_ajax_subscribe' );
@@ -178,7 +194,8 @@ function digistore_acc_check() {
 
 /* Wishlist: sync browser list to profile. */
 function digistore_ajax_wishlist_sync() {
-	if ( ! wp_verify_nonce( isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? wp_unslash( $_POST['nonce'] ) : '', 'digistore_account' ) ) {
+	$raw_nonce = isset( $_POST['nonce'] ) && is_scalar( $_POST['nonce'] ) ? wp_unslash( $_POST['nonce'] ) : '';
+	if ( ! wp_verify_nonce( $raw_nonce, 'digistore_account' ) && ! wp_verify_nonce( $raw_nonce, 'digistore_nonce' ) ) {
 		wp_send_json_error( array( 'message' => __( 'Security check failed.', 'digistore' ) ), 403 );
 	}
 	$uid = digistore_acc_user();
@@ -192,7 +209,7 @@ function digistore_ajax_wishlist_sync() {
 add_action( 'wp_ajax_digistore_wishlist_sync', 'digistore_ajax_wishlist_sync' );
 
 /* Wishlist: render product cards for IDs. */
-function digistore_wishlist_card_html( $pid ) {
+function digistore_wishlist_card_html( $pid, $readonly = false ) {
 	$product = function_exists( 'wc_get_product' ) ? wc_get_product( $pid ) : null;
 	$title = get_the_title( $pid );
 	$url = get_permalink( $pid );
@@ -202,13 +219,15 @@ function digistore_wishlist_card_html( $pid ) {
 	}
 	$terms = get_the_terms( $pid, 'product_cat' );
 	$cat = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0]->name : __( 'Digital Asset', 'digistore' );
-	$price = $product ? wp_strip_all_tags( $product->get_price_html() ) : '';
+	$price = $product ? $product->get_price_html() : '';
 	ob_start();
 	?>
 	<div class="wcard" data-pid="<?php echo esc_attr( $pid ); ?>">
 		<div class="wcard__img">
 			<a href="<?php echo esc_url( $url ); ?>"><img src="<?php echo esc_url( $img ); ?>" alt="<?php echo esc_attr( $title ); ?>" loading="lazy"></a>
+			<?php if ( ! $readonly ) : ?>
 			<button type="button" class="icon-btn wcard__rm" data-wish-del="<?php echo esc_attr( $pid ); ?>" aria-label="<?php esc_attr_e( 'Remove from wishlist', 'digistore' ); ?>"><i class="fa-solid fa-xmark"></i></button>
+			<?php endif; ?>
 		</div>
 		<div class="wcard__bd">
 			<p class="wcard__cat"><?php echo esc_html( $cat ); ?></p>
@@ -289,20 +308,89 @@ function digistore_ajax_password() {
 	}
 	wp_set_password( $new, $uid );
 	wp_set_current_user( $uid );
+	// Sync the new session cookie into $_COOKIE so freshly minted nonces match the rotated session token.
+	$sync_cookie = static function( $logged_in_cookie ) {
+		$_COOKIE[ LOGGED_IN_COOKIE ] = $logged_in_cookie;
+	};
+	add_action( 'set_logged_in_cookie', $sync_cookie, 10, 1 );
 	wp_set_auth_cookie( $uid, true );
-	wp_send_json_success( array( 'message' => __( 'Password updated successfully.', 'digistore' ) ) );
+	remove_action( 'set_logged_in_cookie', $sync_cookie, 10 );
+
+	wp_send_json_success(
+		array(
+			'message'    => __( 'Password updated successfully.', 'digistore' ),
+			'nonce'      => wp_create_nonce( 'digistore_account' ),
+			'main_nonce' => wp_create_nonce( 'digistore_nonce' ),
+		)
+	);
 }
 add_action( 'wp_ajax_digistore_password', 'digistore_ajax_password' );
 
-/* Avatar upload (media library attachment). */
+/* Avatar upload (media library attachment OR direct customer image upload). */
 function digistore_ajax_avatar() {
-	$uid = digistore_acc_check();
+	$uid      = digistore_acc_check();
+	$max_size = absint( apply_filters( 'digistore_avatar_max_file_size', 2 * 1024 * 1024 ) );
+
+	// Direct file upload path (works for WooCommerce customers without upload_files capability).
+	if ( ! empty( $_FILES['avatar_file'] ) && ! empty( $_FILES['avatar_file']['tmp_name'] ) ) {
+		$file = $_FILES['avatar_file'];
+		if ( ! is_uploaded_file( $file['tmp_name'] ) || UPLOAD_ERR_OK !== (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) ) {
+			wp_send_json_error( array( 'message' => __( 'File upload failed.', 'digistore' ) ) );
+		}
+		if ( (int) ( $file['size'] ?? 0 ) <= 0 || ( $max_size && (int) $file['size'] > $max_size ) ) {
+			wp_send_json_error( array( 'message' => __( 'Image must be 2 MB or smaller.', 'digistore' ) ) );
+		}
+		$allowed_mimes = array(
+			'jpg|jpeg|jpe' => 'image/jpeg',
+			'png'          => 'image/png',
+			'gif'          => 'image/gif',
+			'webp'         => 'image/webp',
+		);
+		$orig  = sanitize_file_name( (string) ( $file['name'] ?? '' ) );
+		$check = wp_check_filetype_and_ext( $file['tmp_name'], $orig, $allowed_mimes );
+		if ( empty( $check['ext'] ) || empty( $check['type'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'Accepted formats: JPG, PNG, GIF, or WebP.', 'digistore' ) ) );
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		$uploaded = wp_handle_upload(
+			$file,
+			array(
+				'test_form' => false,
+				'mimes'     => $allowed_mimes,
+			)
+		);
+		if ( isset( $uploaded['error'] ) || empty( $uploaded['file'] ) ) {
+			wp_send_json_error( array( 'message' => ! empty( $uploaded['error'] ) ? $uploaded['error'] : __( 'Could not save photo.', 'digistore' ) ) );
+		}
+		$att_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => $uploaded['type'],
+				'post_title'     => sanitize_text_field( pathinfo( $uploaded['file'], PATHINFO_FILENAME ) ),
+				'post_content'   => '',
+				'post_status'    => 'inherit',
+				'post_author'    => $uid,
+			),
+			$uploaded['file']
+		);
+		if ( is_wp_error( $att_id ) || ! $att_id ) {
+			@unlink( $uploaded['file'] );
+			wp_send_json_error( array( 'message' => __( 'Could not attach profile photo.', 'digistore' ) ) );
+		}
+		$meta = wp_generate_attachment_metadata( $att_id, $uploaded['file'] );
+		if ( ! is_wp_error( $meta ) && is_array( $meta ) ) {
+			wp_update_attachment_metadata( $att_id, $meta );
+		}
+		update_user_meta( $uid, 'digistore_avatar', (int) $att_id );
+		wp_send_json_success( array( 'url' => wp_get_attachment_image_url( $att_id, 'thumbnail' ) ?: $uploaded['url'] ) );
+	}
+
 	$att = isset( $_POST['attachment_id'] ) ? absint( $_POST['attachment_id'] ) : 0;
 	if ( $att && wp_attachment_is_image( $att ) ) {
 		$attachment = get_post( $att );
 		$allowed = $attachment && ( (int) $attachment->post_author === (int) $uid || current_user_can( 'edit_post', $att ) );
 		$path = get_attached_file( $att );
-		$max_size = absint( apply_filters( 'digistore_avatar_max_file_size', 5 * 1024 * 1024 ) );
 		if ( $allowed && $path && is_readable( $path ) && ( ! $max_size || filesize( $path ) <= $max_size ) ) {
 			update_user_meta( $uid, 'digistore_avatar', $att );
 			wp_send_json_success( array( 'url' => wp_get_attachment_image_url( $att, 'thumbnail' ) ) );
@@ -336,7 +424,7 @@ function digistore_ajax_addresses() {
 }
 add_action( 'wp_ajax_digistore_addresses', 'digistore_ajax_addresses' );
 
-/* Notification preferences. */
+/* Notification preferences (kept in sync with Notification Center prefs). */
 function digistore_ajax_notifs() {
 	$uid = digistore_acc_check();
 	$prefs = digistore_notif_defaults();
@@ -344,27 +432,63 @@ function digistore_ajax_notifs() {
 		$prefs[ $k ] = ! empty( $_POST[ $k ] ) ? 1 : 0;
 	}
 	update_user_meta( $uid, 'digistore_notifs', $prefs );
+	if ( function_exists( 'dsn_get_prefs' ) && function_exists( 'dsn_save_prefs' ) ) {
+		$dsn_p = dsn_get_prefs( $uid );
+		$map   = array(
+			'order'   => 'orders',
+			'updates' => 'updates',
+			'replies' => 'tickets',
+			'promo'   => 'marketing',
+			'drops'   => 'wishlist',
+		);
+		foreach ( $map as $acc_key => $dsn_key ) {
+			if ( isset( $prefs[ $acc_key ] ) ) {
+				$dsn_p[ $dsn_key ] = (bool) $prefs[ $acc_key ];
+			}
+		}
+		dsn_save_prefs( $uid, $dsn_p );
+	}
 	wp_send_json_success( array( 'message' => __( 'Preferences saved.', 'digistore' ) ) );
 }
 add_action( 'wp_ajax_digistore_notifs', 'digistore_ajax_notifs' );
 
-/* Revoke sessions. */
+/* Revoke sessions (correctly handles hashed verifier keys from WP_Session_Tokens::get_all()). */
 function digistore_ajax_sessions() {
-	$uid = digistore_acc_check();
-	$token = isset( $_POST['token'] ) && is_scalar( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
+	$uid      = digistore_acc_check();
+	$verifier = isset( $_POST['token'] ) && is_scalar( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
 	$sessions = WP_Session_Tokens::get_instance( $uid );
-	if ( 'all' === $token ) {
-		$sessions->destroy_all_except( wp_get_session_token() );
-	} elseif ( '' !== $token ) {
-		$sessions->destroy( $token );
+	$cur_tok  = wp_get_session_token();
+	$cur_ver  = '' !== $cur_tok ? ( function_exists( 'hash' ) ? hash( 'sha256', $cur_tok ) : sha1( $cur_tok ) ) : '';
+
+	if ( 'all' === $verifier ) {
+		$sessions->destroy_all_except( $cur_tok );
+		wp_send_json_success( array( 'message' => __( 'All other sessions revoked.', 'digistore' ) ) );
 	}
+	if ( '' === $verifier ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid session.', 'digistore' ) ) );
+	}
+	if ( '' !== $cur_ver && hash_equals( $cur_ver, $verifier ) ) {
+		wp_send_json_error( array( 'message' => __( 'Use Sign out to end your current session.', 'digistore' ) ) );
+	}
+	$raw_meta = get_user_meta( $uid, 'session_tokens', true );
+	if ( is_array( $raw_meta ) && isset( $raw_meta[ $verifier ] ) ) {
+		unset( $raw_meta[ $verifier ] );
+		update_user_meta( $uid, 'session_tokens', $raw_meta );
+		wp_send_json_success( array( 'message' => __( 'Session revoked.', 'digistore' ) ) );
+	}
+	// Fallback if a raw session token was passed.
+	$sessions->destroy( $verifier );
 	wp_send_json_success( array( 'message' => __( 'Session revoked.', 'digistore' ) ) );
 }
 add_action( 'wp_ajax_digistore_sessions', 'digistore_ajax_sessions' );
 
-/* Delete account (double-confirmed client-side). */
+/* Delete account (double-confirmed client-side, blocked for privileged admins, reassigns posts, cleans custom tables). */
 function digistore_ajax_delete_account() {
+	global $wpdb;
 	$uid = digistore_acc_check();
+	if ( user_can( $uid, 'manage_options' ) || user_can( $uid, 'manage_woocommerce' ) || is_super_admin( $uid ) ) {
+		wp_send_json_error( array( 'message' => __( 'Administrator and Shop Manager accounts cannot be self-deleted from the storefront. Use the WordPress Users screen instead.', 'digistore' ) ), 403 );
+	}
 	if ( ! isset( $_POST['confirm'] ) || 'DELETE' !== $_POST['confirm'] ) {
 		wp_send_json_error( array( 'message' => __( 'Confirmation missing.', 'digistore' ) ) );
 	}
@@ -373,12 +497,31 @@ function digistore_ajax_delete_account() {
 	if ( ! $user || ! wp_check_password( $password, $user->user_pass, $uid ) ) {
 		wp_send_json_error( array( 'message' => __( 'Current password is incorrect.', 'digistore' ) ) );
 	}
-	// Remove the user's support tickets (handled by the support module).
+	// Remove or anonymize the user's records across theme custom tables.
 	if ( function_exists( 'dsp_delete_user_data' ) ) {
 		dsp_delete_user_data( $uid );
 	}
+	if ( function_exists( 'dsn_delete_user_data' ) ) {
+		dsn_delete_user_data( $uid );
+	}
+	if ( function_exists( 'dsw_table' ) ) {
+		$lists_t = dsw_table( 'lists' );
+		$items_t = dsw_table( 'items' );
+		$lids    = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$lists_t} WHERE user_id = %d", $uid ) );
+		if ( $lids ) {
+			$in = implode( ',', array_map( 'absint', $lids ) );
+			$wpdb->query( "DELETE FROM {$items_t} WHERE list_id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		$wpdb->delete( $lists_t, array( 'user_id' => $uid ), array( '%d' ) );
+	}
+	if ( function_exists( 'dsd_table' ) ) {
+		$wpdb->update( dsd_table(), array( 'customer_id' => 0, 'ip_address' => '', 'user_agent' => '' ), array( 'customer_id' => $uid ), array( '%d', '%s', '%s' ), array( '%d' ) );
+	}
+	// Reassign any authored posts to a site administrator so content is never accidentally destroyed.
+	$admins   = get_users( array( 'role' => 'administrator', 'fields' => 'ID', 'number' => 1, 'exclude' => array( $uid ) ) );
+	$reassign = ! empty( $admins ) ? (int) $admins[0] : null;
 	require_once ABSPATH . 'wp-admin/includes/user.php';
-	$deleted = wp_delete_user( $uid );
+	$deleted = wp_delete_user( $uid, $reassign );
 	if ( is_wp_error( $deleted ) || ! $deleted ) {
 		wp_send_json_error( array( 'message' => __( 'The account could not be deleted. Please try again.', 'digistore' ) ) );
 	}
@@ -418,7 +561,7 @@ function digistore_ajax_shop_query() {
 	);
 	if ( isset( $raw['attrs'] ) && is_array( $raw['attrs'] ) ) {
 		foreach ( $raw['attrs'] as $tax => $terms ) {
-			if ( taxonomy_exists( $tax ) ) {
+			if ( 0 === strpos( (string) $tax, 'pa_' ) && taxonomy_exists( $tax ) ) {
 				$norm[ $tax ] = $terms;
 			}
 		}

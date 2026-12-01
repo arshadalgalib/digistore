@@ -151,7 +151,16 @@ function dkb_cat_link( $term ) {
 		return dkb_archive_url();
 	}
 	if ( 'product_cat' === $term->taxonomy ) {
-		return home_url( '/docs-category/' . $term->slug . '/' );
+		if ( get_option( 'permalink_structure' ) ) {
+			return home_url( '/docs-category/' . $term->slug . '/' );
+		}
+		return add_query_arg(
+			array(
+				'post_type' => DKB_CPT,
+				'dkb_pcat'  => $term->slug,
+			),
+			home_url( '/' )
+		);
 	}
 	$link = get_term_link( $term );
 	return is_wp_error( $link ) ? dkb_archive_url() : $link;
@@ -162,7 +171,7 @@ function dkb_cat_link( $term ) {
  * or /docs-category/<product-cat-slug>/ in Woo mode).
  */
 function dkb_current_cat_term() {
-	if ( is_tax( array( dkb_cat_tax(), DKB_TAG ) ) ) {
+	if ( is_tax( array( DKB_CAT_FALLBACK, DKB_TAG ) ) ) {
 		$t = get_queried_object();
 		return $t instanceof WP_Term ? $t : null;
 	}

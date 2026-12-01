@@ -21,9 +21,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 		if ( is_singular() ) {
 			$ds_obj = get_queried_object();
 			if ( $ds_obj instanceof WP_Post ) {
-				$ds_desc = trim( $ds_obj->post_excerpt );
-				if ( '' === $ds_desc ) {
-					$ds_desc = trim( wp_strip_all_tags( get_the_excerpt( $ds_obj ) ) );
+				$ds_desc = trim( (string) $ds_obj->post_excerpt );
+				if ( '' === $ds_desc && ! empty( $ds_obj->post_content ) ) {
+					// Avoid get_the_excerpt() in <head>: it runs the_content filters and expands shortcodes (e.g., checkout).
+					$ds_raw  = strip_shortcodes( (string) $ds_obj->post_content );
+					$ds_raw  = function_exists( 'excerpt_remove_blocks' ) ? excerpt_remove_blocks( $ds_raw ) : $ds_raw;
+					$ds_desc = trim( wp_strip_all_tags( $ds_raw ) );
 				}
 			}
 		}
@@ -60,22 +63,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 <div class="scrim" id="scrim"></div>
 
 <!-- ============ QUICK VIEW MODAL ============ -->
-<div class="modal" id="qv" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Product quick view', 'digistore' ); ?>">
+<div class="modal" id="qv" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Product quick view', 'digistore' ); ?>">
 	<div class="modal__box">
 		<div class="qv" id="qvContent"></div>
 	</div>
 </div>
 
 <!-- ============ LIGHTBOX MODAL ============ -->
-<div class="modal lbox" id="lbox" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Image preview', 'digistore' ); ?>">
+<div class="modal lbox" id="lbox" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Image preview', 'digistore' ); ?>">
 	<button type="button" class="icon-btn lbox__x js-close" aria-label="<?php esc_attr_e( 'Close preview', 'digistore' ); ?>"><i class="fa-solid fa-xmark"></i></button>
 	<div class="lbox__box">
-		<img id="lboxImg" src="" alt="<?php esc_attr_e( 'Enlarged screenshot', 'digistore' ); ?>">
+		<img id="lboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="<?php esc_attr_e( 'Enlarged screenshot', 'digistore' ); ?>">
 	</div>
 </div>
 
 <!-- ============ SEARCH MODAL ============ -->
-<div class="modal" id="searchModal" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Search marketplace', 'digistore' ); ?>">
+<div class="modal" id="searchModal" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1" aria-label="<?php esc_attr_e( 'Search marketplace', 'digistore' ); ?>">
 	<div class="modal__box" style="max-width:540px;padding:24px">
 		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
 			<h4 style="margin:0"><?php esc_html_e( 'Search Products', 'digistore' ); ?></h4>
