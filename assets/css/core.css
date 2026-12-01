@@ -287,16 +287,23 @@ button{background:none;border:0;cursor:pointer}
 .hdr.stuck,.hdr.scrolled{border-bottom-color:var(--line);box-shadow:0 8px 26px rgba(15,18,34,.06);background:rgba(255,255,255,.94)}
 .hdr__in{display:flex;align-items:center;gap:clamp(12px,2vw,28px);min-height:var(--hdr)}
 
-.hdr__brand{display:flex;align-items:center;flex:none;min-width:0}
+.hdr__brand{display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:min(100%,40vw,480px)}
 .logo,.custom-logo-link{display:inline-flex;align-items:center;gap:11px;font-family:'Plus Jakarta Sans';font-weight:800;font-size:1.22rem;color:var(--text);letter-spacing:-.03em;line-height:1;flex:none}
 .logo__mark{width:40px;height:40px;border-radius:13px;background:var(--g-brand);display:grid;place-items:center;color:#fff;font-size:1rem;box-shadow:var(--sh-brand);flex:none}
 .logo em{font-style:normal;background:var(--g-brand);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.logo__img,.custom-logo{display:block;height:var(--logo-h,40px);width:auto;max-width:var(--logo-maxw,200px);object-fit:contain;object-position:left center}
-.logo__txt{white-space:nowrap}
+.logo--img,.digistore-brand-logo{flex:0 1 auto;min-width:0;max-width:100%}
+a.digistore-brand-logo img.digistore-brand-logo__image,
+a.custom-logo-link img.custom-logo,
+a.logo--img img.logo__img{display:block!important;width:auto!important;height:var(--logo-h,40px)!important;min-height:0!important;max-height:var(--logo-h,40px)!important;max-width:min(var(--logo-maxw,200px),40vw)!important;object-fit:contain!important;object-position:left center!important;flex:0 1 auto!important}
+a.digistore-brand-logo--mobile img.digistore-brand-logo__image{height:var(--logo-h-m,32px)!important;max-height:var(--logo-h-m,32px)!important;max-width:min(var(--logo-maxw,200px),180px)!important}
+.logo__txt{display:block;max-width:min(180px,18vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:768px){
-  .logo__img,.custom-logo{height:var(--logo-h-m,32px);max-width:min(var(--logo-maxw,200px),52vw)}
+  a.digistore-brand-logo img.digistore-brand-logo__image,
+  a.custom-logo-link img.custom-logo,
+  a.logo--img img.logo__img{height:var(--logo-h-m,32px)!important;max-height:var(--logo-h-m,32px)!important;max-width:min(var(--logo-maxw,200px),40vw)!important}
+  a.digistore-brand-logo--mobile img.digistore-brand-logo__image{max-width:min(var(--logo-maxw,200px),40vw,180px)!important}
+  .logo__txt{max-width:min(120px,32vw)}
 }
-.mnav .logo__img,.mnav .custom-logo{height:var(--logo-h-m,32px);max-width:min(var(--logo-maxw,200px),180px)}
 
 .nav{display:flex;align-items:center;gap:4px;margin-left:8px}
 .nav__item{position:relative}
