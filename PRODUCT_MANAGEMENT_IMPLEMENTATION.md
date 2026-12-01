@@ -28,4 +28,4 @@ A readiness summary warns about missing titles, descriptions, images, categories
 
 ## Installation
 
-Upload `digistore-1.8.4.zip` through **Appearance > Themes > Upload**. Existing `_dsp_*`, `_dsd_versions`, `_product_version`, and `_product_*` records remain unchanged. Clearing cache is recommended after activation.
+Upload `digistore-1.8.6.zip` through **Appearance > Themes > Upload**. Existing `_dsp_*`, `_dsd_versions`, `_product_version`, and `_product_*` records remain unchanged. Clearing cache is recommended after activation.

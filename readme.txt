@@ -4,7 +4,7 @@ Tags: e-commerce, digital-products, custom-colors, custom-menu, custom-logo, fea
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.5
+Stable tag: 1.8.6
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,7 +31,7 @@ Key Features:
 
 1. Log into your WordPress admin dashboard.
 2. Navigate to **Appearance > Themes > Add New > Upload Theme**.
-3. Choose the `digistore.zip` archive file and click **Install Now**.
+3. Choose the `digistore-1.8.6.zip` archive file and click **Install Now**.
 4. Click **Activate**.
 5. Navigate to **Appearance > Customize** to configure your branding, colors, and homepage sections.
 
@@ -59,6 +59,9 @@ No. DigiStore includes its own native digital product management, client-side sh
 No. DigiStore is built using lightweight native WordPress PHP templates, modern CSS grid/flexbox, and vanilla JavaScript. It eliminates the bloat and performance degradation of heavy page builders.
 
 == Changelog ==
+
+= 1.8.6 =
+* Updated the logo Customizer preview and responsive sizing across the header, mobile drawer, footer, and WordPress custom-logo output; preserved Site Identity fallback. Replaced the multi-step checkout with a continuous single-page flow.
 
 = 1.8.5 =
 * Comprehensive security, WooCommerce compatibility, Knowledge Base, Support Desk, Downloads, Refunds, Wishlist, Shop, Product Page, Notifications, and accessibility/HTML5 audit and bug-fix release. See CHANGELOG.md for full details.

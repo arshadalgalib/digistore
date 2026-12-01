@@ -8,9 +8,9 @@ Developed directly from the provided four-page design architecture (`index.html`
 
 ## 📦 Theme Package & Download
 
-- **Theme Zip Deliverable:** `digistore-1.8.4.zip` (Ready for 1-click upload in WordPress Admin)
+- **Theme Zip Deliverable:** `digistore-1.8.6.zip` (Ready for 1-click upload in WordPress Admin)
 - **Extracted Theme Source:** the theme directory
-- **Theme Version:** `1.8.4`
+- **Theme Version:** `1.8.6`
 - **Requires at least:** WordPress `6.0` (Tested up to `7.1`)
 - **PHP Requirement:** PHP `7.4` to `8.4+`
 - **License:** GNU General Public License v2 or later
@@ -78,9 +78,9 @@ Every single section, color, and heading is editable through **Appearance > Cust
 
 ## 🛠️ Installation Instructions
 
-1. Download `/home/user/digistore.zip`.
+1. Download `digistore-1.8.6.zip`.
 2. In your WordPress Admin panel, go to **Appearance > Themes > Add New > Upload Theme**.
-3. Select `digistore.zip` and click **Install Now**.
+3. Select `digistore-1.8.6.zip` and click **Install Now**.
 4. Click **Activate**.
 5. Customize your site under **Appearance > Customize > DigiStore Theme Options**.
 
